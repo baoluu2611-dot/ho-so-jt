@@ -292,6 +292,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
       <label><b>Ngày làm phụ lục</b><input id="pl_ngay" type="date"></label>
       <label><b>Hình thức ký</b><select id="pl_ky"><option value="online">Ký online</option><option value="tay">Ký tay</option></select></label>
     </div>
+    <label class="row" id="w_xnmakh" style="color:var(--ink);font-size:14px" hidden><input type="checkbox" id="xn_makh" style="width:auto"> Mã KH này lạ so với mẫu (vd 028LC33021) nhưng tôi đã kiểm tra trên hệ thống J&amp;T: ĐÚNG, cho gửi.</label>
     <div class="hint">Gõ mã KH đúng như trên hệ thống J&amp;T.</div>
   </section>
 
@@ -1107,7 +1108,10 @@ $("pl_hd").onchange = async e => {
   } catch(err){ plHD = null; msg.textContent = "Không nhận được: " + (err && err.message || err); }
   soHD();
 };
-$("pl_makh").addEventListener("change", () => { $("pl_makh").value = v("pl_makh").replace(/\s/g, "").toUpperCase(); });
+const plMkLa = () => { const m = v("pl_makh"); return !!m && !/^\d{3}[A-Z]{2}\d{3,}$/.test(m); };
+const plMkHien = () => { const la = plMkLa(); $("w_xnmakh").hidden = !la; if (!la) $("xn_makh").checked = false; };
+$("pl_makh").addEventListener("change", () => { $("pl_makh").value = v("pl_makh").replace(/\s/g, "").toUpperCase(); $("xn_makh").checked = false; plMkHien(); });
+$("pl_makh").addEventListener("input", () => { $("xn_makh").checked = false; plMkHien(); });
 
 /* ---------- ảnh ---------- */
 async function plAddImgs(k, files){
@@ -1144,12 +1148,12 @@ function plReq(){
     if (!c.AV) moi.AV = "KHÔNG";
   }
   const [y, m, d] = (v("pl_ngay") || todayISO()).split("-");
-  return {sale: {ten: v("s_ten"), msnv: v("s_msnv"), khu: v("s_khu"), sdt: v("s_sdt")}, ma_kh: v("pl_makh").replace(/\s/g, "").toUpperCase(),
+  return {sale: {ten: v("s_ten"), msnv: v("s_msnv"), khu: v("s_khu"), sdt: v("s_sdt")}, ma_kh: v("pl_makh").replace(/\s/g, "").toUpperCase(), xn_makh: $("xn_makh").checked,
     ngay: `${d}/${m}/${y}`, loai_doi: tags, hien_tai: c, hd_no: PL.hd_no, da_co: PL.da_co || [], sheet: PL.sheet || "MẪU HĐ",
     dong_hd: PL.dong_hd || 2, moi, ky: v("pl_ky")};
 }
 function plLocal(q){
-  const e = [], ch = doiChon();
+  const e = [], ch = doiChon(); plMkHien(); q.xn_makh = $("xn_makh").checked;
   if (!v("s_ten") || !v("s_msnv")) e.push("Thiếu họ tên hoặc mã nhân viên sale (mục 1)");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("s_email"))) e.push("Thiếu email nhận file (mục 1)");
   if (CFG && CFG.canMaNhom && !v("s_manhom")) e.push("Thiếu mã nhóm (mục 1)");
@@ -1334,7 +1338,7 @@ $("pl_send").onclick = async () => {
 /* dấu * đỏ cho ô / ảnh / tick bắt buộc (ô có điều kiện chỉ hiện khi cần) */
 ["s_ten","s_msnv","s_sdt","s_bc","s_email","s_manhom","k_sdt","k_email","f_giayto","g_tochuc","g_nguoi","g_chucvu","g_so","g_ngaycap","g_noicap","g_hethan","g_diachi","g_dcmoi",
  "l_sonha","l_duong","l_phuong","l_quan","b_so","b_nh","p_hcm","p_tinh","p_cu_hcm","p_cu_tinh","p_cu_sl","p_cu_ngung","f_tin_nhan","k_lydotay",
- "xn_gt","xn_tk","xn_sacom","xn_plsacom","xn_dcmoi","xn_token","pl_xlsx","pl_hd","pl_makh","pl_dcmoi","xn_pldcm","xn_hd","xn_tu"].forEach(id => {
+ "xn_gt","xn_tk","xn_sacom","xn_plsacom","xn_dcmoi","xn_token","pl_xlsx","pl_hd","pl_makh","xn_makh","pl_dcmoi","xn_pldcm","xn_hd","xn_tu"].forEach(id => {
   const el = $(id); if (!el) return;
   const lb = document.querySelector(`label[for="${id}"]`) || el.closest("label"); if (!lb) return;
   lb.classList.add(el.type === "checkbox" ? "bbx" : "bb");
