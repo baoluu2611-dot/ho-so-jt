@@ -77,7 +77,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
 <body>
 <header><div class="bar">
   <div class="brand"><i></i>Hồ sơ hợp đồng J&amp;T</div>
-  <span id="engine" class="hint">Bộ tạo file: chưa tải</span><span class="hint" title="Lệch với bản mới nhất thì bấm Ctrl + F5">Phiên bản 02/12 13:38</span>
+  <span id="engine" class="hint">Bộ tạo file: chưa tải</span><span class="hint" title="Lệch với bản mới nhất thì bấm Ctrl + F5">Phiên bản 14/12 18:00</span>
   <nav><button type="button" id="tab-hd" aria-current="true">Hợp đồng mới</button><button type="button" id="tab-pl" aria-current="false">Làm phụ lục</button></nav>
 </div></header>
 
@@ -368,7 +368,7 @@ const IMG_ROLES = [
   ["san_pham","Ảnh sản phẩm / kho (bắt buộc khi giá dưới 19.000đ: chụp thấy rõ sản phẩm, kèm định vị)", false],
   ["gia_doi_thu","Ảnh giá đối thủ hoặc sản lượng đối thủ (bắt buộc khi giá từ 18.000đ trở xuống, hoặc khách cũ ngừng gửi từ 2 tháng)", false],
   ["duyet_gia","Tin nhắn xin giá với TPKD (bắt buộc khi phải xin giá)", false],
-  ["truong_nhom","Hình PIC hoặc trưởng nhóm tại shop (bắt buộc khi giá từ 17.000 trở xuống)", false],
+  ["truong_nhom","Hình PIC hoặc trưởng nhóm tại shop (bắt buộc khi giá từ 18.000 trở xuống)", false],
   ["tin_nhan","Tin nhắn chốt với khách", true],
 ];
 const fill = (sel, arr) => { sel.innerHTML = arr.map(v => `<option>${v}</option>`).join(""); };
@@ -508,7 +508,7 @@ function canAnh(){
   const lo = giaThap(), cu = $("p_khach").value === "cu";
   return {duyet_gia: lyDoXinGia().length > 0,
           gia_doi_thu: (isFinite(lo) && lo < 19000) || (cu && (soTP(v("p_cu_ngung")) || 0) >= 2),
-          truong_nhom: isFinite(lo) && lo <= 17000,
+          truong_nhom: isFinite(lo) && lo <= 18000,
           san_pham: isFinite(lo) && lo < 19000};
 }
 function veXinGia(){
@@ -570,7 +570,7 @@ function localChecks(f){
   if (anh.duyet_gia && !images.duyet_gia.length) e.push("Phải xin giá (" + xg.join("; ") + "): cần tin nhắn xin giá với TPKD (mục 8)");
   if (anh.gia_doi_thu && !images.gia_doi_thu.length) e.push("Giá từ 18.000đ trở xuống hoặc khách cũ ngừng gửi: cần ảnh giá/sản lượng đối thủ (mục 8)");
   if (anh.san_pham && !images.san_pham.length) e.push("Giá dưới 19.000đ: cần ảnh sản phẩm thấy rõ, kèm định vị (mục 8)");
-  if (anh.truong_nhom && !images.truong_nhom.length) e.push("Giá từ 17.000 trở xuống: cần hình PIC hoặc trưởng nhóm tại shop (mục 8)");
+  if (anh.truong_nhom && !images.truong_nhom.length) e.push("Giá từ 18.000 trở xuống: cần hình PIC hoặc trưởng nhóm tại shop (mục 8)");
   return e;
 }
 
