@@ -151,6 +151,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
       <label><b>Giới tính</b><select id="g_gioitinh"><option>Nam</option><option>Nữ</option></select></label>
     </div>
     <label><b id="l_diachi">Địa chỉ thường trú trên CCCD (chép y chang)</b><input id="g_diachi"></label>
+    <div class="note warn" id="w_dcnham" hidden></div>
     <div id="w_dcmoi" hidden style="display:grid;gap:6px">
       <label><b>Địa chỉ mới để in lên hợp đồng</b><input id="g_dcmoi" placeholder="vd: 12 Đường Võ Văn Tần, Phường Bàn Cờ, Thành phố Hồ Chí Minh"></label>
       <div class="row"><a class="btn sm" href="https://tracuunnt.gdt.gov.vn/tcnnt/mstdn.jsp" target="_blank" rel="noopener">Tra MST (Cổng Thuế)</a><button type="button" class="btn primary sm" id="btn-dcmoi">AI gợi ý địa chỉ mới</button><span class="hint" id="dcmoimsg">GPKD ghi địa chỉ cũ (còn quận/huyện): file tạo mã giữ y chang GPKD, hợp đồng in địa chỉ mới này. Bấm "AI gợi ý địa chỉ mới" hoặc tự gõ (tra MST trên Cổng Thuế ra địa chỉ mới của doanh nghiệp).</span></div>
@@ -368,7 +369,7 @@ const IMG_ROLES = [
   ["san_pham","Ảnh sản phẩm / kho (bắt buộc khi giá dưới 19.000đ: chụp thấy rõ sản phẩm, kèm định vị)", false],
   ["gia_doi_thu","Ảnh giá đối thủ hoặc sản lượng đối thủ (bắt buộc khi giá từ 18.000đ trở xuống, hoặc khách cũ ngừng gửi từ 2 tháng)", false],
   ["duyet_gia","Tin nhắn xin giá với TPKD (bắt buộc khi phải xin giá)", false],
-  ["truong_nhom","Hình PIC hoặc trưởng nhóm tại shop (bắt buộc khi giá từ 17.000 trở xuống)", false],
+  ["truong_nhom","Hình PIC hoặc trưởng nhóm tại shop (bắt buộc khi giá từ 18.000 trở xuống)", false],
   ["tin_nhan","Tin nhắn chốt với khách", true],
 ];
 const fill = (sel, arr) => { sel.innerHTML = arr.map(v => `<option>${v}</option>`).join(""); };
@@ -508,7 +509,7 @@ function canAnh(){
   const lo = giaThap(), cu = $("p_khach").value === "cu";
   return {duyet_gia: lyDoXinGia().length > 0,
           gia_doi_thu: (isFinite(lo) && lo < 19000) || (cu && (soTP(v("p_cu_ngung")) || 0) >= 2),
-          truong_nhom: isFinite(lo) && lo <= 17000,
+          truong_nhom: isFinite(lo) && lo <= 18000,
           san_pham: isFinite(lo) && lo < 19000};
 }
 function veXinGia(){
@@ -570,7 +571,7 @@ function localChecks(f){
   if (anh.duyet_gia && !images.duyet_gia.length) e.push("Phải xin giá (" + xg.join("; ") + "): cần tin nhắn xin giá với TPKD (mục 8)");
   if (anh.gia_doi_thu && !images.gia_doi_thu.length) e.push("Giá từ 18.000đ trở xuống hoặc khách cũ ngừng gửi: cần ảnh giá/sản lượng đối thủ (mục 8)");
   if (anh.san_pham && !images.san_pham.length) e.push("Giá dưới 19.000đ: cần ảnh sản phẩm thấy rõ, kèm định vị (mục 8)");
-  if (anh.truong_nhom && !images.truong_nhom.length) e.push("Giá từ 17.000 trở xuống: cần hình PIC hoặc trưởng nhóm tại shop (mục 8)");
+  if (anh.truong_nhom && !images.truong_nhom.length) e.push("Giá từ 18.000 trở xuống: cần hình PIC hoặc trưởng nhóm tại shop (mục 8)");
   return e;
 }
 
@@ -700,6 +701,7 @@ $("btn-ocr").onclick = async () => {
     veDcMoi();
     invalidate();
     $("xn_gt").checked = false;
+    veNham(l === "canhan" ? ["g_diachi"] : ["g_diachi","l_sonha","l_duong"]);
     $("ocrmsg").textContent = `Đã điền ${n} ô (viền vàng). AI có thể đọc sai: đối chiếu từng ô với giấy tờ gốc rồi tick xác nhận cuối mục 3.` + (d.canh_bao ? " Lưu ý: " + d.canh_bao : "") + (images.giayto.length > 6 ? " Chỉ đọc 6 ảnh đầu." : "");
   } catch(e){ $("ocrmsg").textContent = "Đọc chưa được: " + (e && e.message || e) + ". Bấm lại hoặc tự điền."; }
   ocrState();
@@ -720,6 +722,14 @@ async function doiDcMoi(cu, el, msg, xn){
 }
 function veDcMoi(){ $("w_dcmoi").hidden = !(loai() !== "canhan" && diaChiCu(v("g_diachi"))); }
 $("g_diachi").addEventListener("input", veDcMoi);
+/* cụm chữ + số dính nhau (TL37, T137, A5...) rất dễ bị AI đọc nhầm: chỉ cảnh báo, không tự sửa */
+function veNham(ids){
+  const kq = [];
+  for (const id of ids) for (const t of v(id).split(/[\s,;.\-\/()]+/)) if (/^[A-Za-zĐđ]{1,3}\d{1,4}$/.test(t) && !kq.includes(t)) kq.push(t);
+  const w = $("w_dcnham"); w.hidden = !kq.length;
+  if (kq.length) w.textContent = "Cụm " + kq.map(x => "\"" + x + "\"").join(", ") + " lẫn chữ và số, AI rất dễ đọc nhầm (T1 ↔ TL, 1 ↔ L ↔ I, 0 ↔ O). Soi lại cụm này với CCCD / GPKD gốc, sai thì sửa.";
+}
+$("g_diachi").addEventListener("input", () => { $("w_dcnham").hidden = true; });
 $("g_dcmoi").addEventListener("input", () => { $("xn_dcmoi").checked = false; });
 $("btn-dcmoi").onclick = () => { doiDcMoi(v("g_diachi"), $("g_dcmoi"), $("dcmoimsg"), $("xn_dcmoi")); invalidate(); };
 $("btn-dc").onclick = async () => {
