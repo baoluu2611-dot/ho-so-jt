@@ -77,7 +77,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
 <body>
 <header><div class="bar">
   <div class="brand"><i></i>Hồ sơ hợp đồng J&amp;T</div>
-  <span id="engine" class="hint">Bộ tạo file: chưa tải</span><span class="hint" title="Lệch với bản mới nhất thì bấm Ctrl + F5">Phiên bản 16/12 14:41</span>
+  <span id="engine" class="hint">Bộ tạo file: chưa tải</span><span class="hint" title="Lệch với bản mới nhất thì bấm Ctrl + F5">Phiên bản 17/12 15:31</span>
   <nav><button type="button" id="tab-hd" aria-current="true">Hợp đồng mới</button><button type="button" id="tab-pl" aria-current="false">Làm phụ lục</button></nav>
 </div></header>
 
@@ -116,6 +116,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
       <label><input type="radio" name="ky" value="tay"> Ký tay</label>
     </div>
     <label class="row" id="w_token" hidden style="color:var(--ink);font-size:14px"><input type="checkbox" id="xn_token" style="width:auto"> Khách có USB Token để ký số (công ty / hộ KD không có USB Token thì chọn Ký tay)</label>
+    <div id="hkd_ky" class="hint" hidden style="margin-top:4px">Tài liệu đào tạo PKD ghi hộ kinh doanh <b>ký giấy</b> (ký sống 3 bản, bút xanh, ghi rõ họ tên, không cần mộc). Chọn ký online thì tự xác nhận với trưởng nhóm.</div>
     <label id="w_lydotay" hidden><b>Lý do khách cá nhân ký tay (cá nhân mặc định ký online)</b><input id="k_lydotay" placeholder="vd: khách lớn tuổi không dùng được ký số"></label>
     <div class="grid">
       <label id="w_shop"><b>Tên shop</b><input id="k_shop" placeholder="Để trống = tên trên CCCD"></label>
@@ -158,7 +159,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
       <label class="row" style="color:var(--ink);font-size:14px"><input type="checkbox" id="xn_dcmoi" style="width:auto"> Tôi đã tra và kiểm tra địa chỉ mới đúng phường mới.</label>
     </div>
     <div class="note warn">Thông tin "Đọc tự động" do AI đọc nên vẫn có thể sai (dù hiếm): sai 1 số, sai dấu, sai ngày. Đối chiếu <b>từng ô</b> với giấy tờ gốc trước khi gửi.</div>
-    <label class="row" style="color:var(--ink);font-size:14px"><input type="checkbox" id="xn_gt" style="width:auto"> Tôi đã đối chiếu từng ô ở trên với CCCD / GPKD gốc: họ tên, số giấy tờ, ngày cấp, ngày sinh, địa chỉ đều đúng y chang.</label>
+    <label class="row" style="color:var(--ink);font-size:14px"><input type="checkbox" id="xn_gt" style="width:auto"> <span id="l_xngt">Tôi đã đối chiếu từng ô ở trên với CCCD / GPKD gốc: họ tên, số giấy tờ, ngày cấp, ngày sinh, địa chỉ đều đúng y chang.</span></label>
   </section>
 
   <section class="card">
@@ -402,12 +403,17 @@ function applyLoai(){
   $("l_so").textContent = ca ? "Số CCCD (12 số)" : (l==="hkd" ? "Mã số hộ kinh doanh" : "Mã số doanh nghiệp");
   $("l_ngaycap").textContent = ca ? "Ngày cấp (mặt sau)" : "Ngày đăng ký lần đầu";
   $("l_diachi").textContent = ca ? "Địa chỉ thường trú trên CCCD (chép y chang)" : "Địa chỉ trụ sở trên GPKD (chép y chang)";
+  $("l_xngt").textContent = ca
+    ? "Tôi đã đối chiếu từng ô ở trên với CCCD gốc: họ tên, số CCCD, ngày cấp, ngày sinh, địa chỉ đều đúng y chang; CCCD gắn chip còn hạn, ảnh màu đủ 4 góc."
+    : (l === "hkd"
+      ? "Tôi đã đối chiếu từng ô ở trên với GPKD gốc và đã tra trang thuế: hộ kinh doanh đang hoạt động, mã số thuế và địa chỉ đúng."
+      : "Tôi đã đối chiếu từng ô ở trên với GPKD gốc và đã tra cổng đăng ký doanh nghiệp: công ty đang hoạt động; đúng Giấy chứng nhận đăng ký doanh nghiệp (không dùng giấy đăng ký địa điểm / chi nhánh); người ký là đại diện pháp luật, nếu khác thì đã có giấy ủy quyền.");
   if (!ca && !$("g_chucvu").value) $("g_chucvu").value = l === "hkd" ? "Chủ hộ kinh doanh" : "";
   invalidate();
 }
 document.querySelectorAll('input[name="loai"]').forEach(r => r.onchange = applyLoai);
 /* ký: công ty / hộ KD ký online phải có USB Token; cá nhân mặc định ký online, ký tay ghi lý do */
-function veKy(){ const ca = loai() === "canhan", tay = document.querySelector('input[name="ky"]:checked').value === "tay"; $("w_token").hidden = ca || tay; $("w_lydotay").hidden = !(ca && tay); }
+function veKy(){ const ca = loai() === "canhan", tay = document.querySelector('input[name="ky"]:checked').value === "tay"; $("w_token").hidden = ca || tay; $("w_lydotay").hidden = !(ca && tay); $("hkd_ky").hidden = !(loai() === "hkd" && !tay); }
 document.querySelectorAll('input[name="ky"]').forEach(r => r.addEventListener("change", () => { veKy(); invalidate(); }));
 $("p_bac2").onchange = () => { $("w_bac2").hidden = !$("p_bac2").checked; invalidate(); };
 
@@ -537,6 +543,11 @@ function localChecks(f){
   for (const [id,n] of need) if (!v(id)) e.push("Thiếu " + n);
   for (const d of ["g_ngaycap","g_ngaycap2","g_ngaysinh"]) if (v(d) && !/^\d{2}\/\d{2}\/\d{4}$/.test(v(d))) e.push("Ngày phải ghi dạng dd/mm/yyyy: " + v(d));
   if (f.loai === "hkd" && v("g_mstmoi") && !/^(\d{10}(-\d{3})?|\d{12})$/.test(v("g_mstmoi").replace(/\s/g, ""))) e.push("MST mới trên trang thuế phải là 10 hoặc 12 chữ số (mục 3)");
+  if (f.loai === "canhan" && /^\d{2}\/\d{2}\/\d{4}$/.test(v("g_ngaysinh"))){   /* người đại diện phải đủ 18 tuổi */
+    const [d, m, y] = v("g_ngaysinh").split("/").map(Number), t = new Date();
+    const tuoi = t.getFullYear() - y - (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d) ? 1 : 0);
+    if (tuoi < 18) e.push(`Người đứng tên chưa đủ 18 tuổi (sinh ${v("g_ngaysinh")}): không ký hợp đồng được (mục 3)`);
+  }
   if (!images.giayto.length) e.push(f.loai==="canhan" ? "Chưa có ảnh CCCD 2 mặt" : "Chưa có ảnh/PDF GPKD");
   if (!images.tin_nhan.length) e.push("Chưa có ảnh tin nhắn chốt với khách");
   if (f.loai === "canhan" && v("g_hethan")){   /* CCCD phải còn hạn */
