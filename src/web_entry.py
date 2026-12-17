@@ -80,6 +80,10 @@ def chay(form_json, images_json, tpl_dir, out_dir, today=None):
         p = os.path.join(out_dir, f'{nm} - {ten}.docx')
         make_image_doc.main(p, ('Căn cước công dân' if nm == 'CCCD' else 'Giấy phép kinh doanh'), *imgs['giayto'])
         files.append(p)
+    if imgs.get('phap_ly'):
+        p = os.path.join(out_dir, f'GIAY UY QUYEN - DIEU LE - {ten}.docx')
+        make_image_doc.main(p, 'Giấy ủy quyền / điều lệ công ty', *imgs['phap_ly'])
+        files.append(p)
     if imgs.get('tin_nhan'):
         p = os.path.join(out_dir, f'TIN NHAN CHOT - {ten}.docx')
         make_image_doc.main(p, 'Tin nhắn chốt với khách hàng', *imgs['tin_nhan'])

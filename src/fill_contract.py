@@ -217,6 +217,33 @@ def main(src, ops_path, dst, report_path):
                 br = etree.Element(q('br'))
                 run.insert(list(run).index(first_t), br)
             touched.add(id(p)); log.append((old, f"{op['new']} (đẩy xuống {op.get('breaks', 0)} dòng)"))
+        elif kind == 'clone_row':
+            # Bảng cước của Phụ lục C chỉ in sẵn 2 dòng. Giá nhiều bậc -> chép thêm dòng từ chính dòng
+            # có sẵn trong bảng, nên giữ nguyên số cột, font, cỡ chữ, đường kẻ, căn lề của mẫu.
+            # Chèn TRƯỚC dòng cuối ("mỗi 1Kg tiếp theo") để dòng cuối vẫn nằm cuối bảng.
+            p = find_para(body, op['table_anchor'])
+            tbl = p
+            while tbl.tag != q('tbl'):
+                tbl = tbl.getparent()
+            trs = tbl.findall(q('tr'))
+            if not -len(trs) <= op['row'] < len(trs):
+                raise SystemExit(f'LỖI: clone_row không có dòng {op["row"]} (bảng có {len(trs)} dòng).')
+            base = trs[op['row']]
+            n_col = len(base.findall(q('tc')))
+            for _ in range(int(op['count'])):
+                new = copy.deepcopy(base)
+                for x in new.iter(q('p')):
+                    # xoá chữ nhưng CHỪA 1 khoảng trắng: giữ lại run gốc nên dòng mới
+                    # vẫn đúng font, cỡ chữ, màu chữ, căn lề như dòng đã có trong mẫu
+                    if ptext(x):
+                        replace_span(x, 0, len(chars(x)), ' ')
+                    inserted.add(id(x)); keep_alive.append(x)
+                base.addprevious(new)
+            sau = tbl.findall(q('tr'))
+            if len(sau) != len(trs) + int(op['count']) or any(len(t.findall(q('tc'))) != n_col for t in sau):
+                raise SystemExit('LỖI: chép dòng bảng cước làm lệch cấu trúc bảng.')
+            log.append((f'Bảng "{op["table_anchor"]}" có {len(trs)} dòng',
+                        f'chép thêm {op["count"]} dòng (giữ nguyên định dạng) -> {len(sau)} dòng, cho giá nhiều bậc'))
         elif kind == 'drop_table':
             # bỏ 1 trong các bảng phương án (vd bảng phí "Miễn phí chuyển hoàn" vs "50%")
             label, val = op['match_row']

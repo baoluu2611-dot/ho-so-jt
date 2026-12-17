@@ -15,8 +15,24 @@ def t(v):
 
 
 def num(v):
+    """Số TIỀN: bỏ mọi ký tự không phải chữ số (16.000 -> 16000)."""
     s = re.sub(r'[^\d]', '', str(v or ''))
     return int(s) if s else None
+
+
+def kg(v):
+    """KHỐI LƯỢNG: giữ phần thập phân (2,5 -> 2.5), KHÔNG bỏ dấu chấm như số tiền.
+    Trả None nếu không đọc được. Số nguyên trả int để ghi '2KG' chứ không phải '2.0KG'."""
+    s = re.sub(r'[^\d.]', '', str(v if v is not None else '').strip().replace(',', '.'))
+    if s.count('.') > 1 or s in ('', '.'):
+        return None
+    try:
+        x = float(s)
+    except ValueError:
+        return None
+    if x <= 0:
+        return None
+    return int(x) if x == int(x) else x
 
 
 def gia_block(name, moc, g1, moc2, g2, inc):
@@ -97,10 +113,23 @@ def build(f, today=None):
     c['AS'] = 'EXPRESS'
     c['AT'] = 'ET'
     p = f.get('gia', {})
-    moc = num(p.get('moc')) or 2
+    moc = kg(p.get('moc')) or 2
+    if t(p.get('moc')) and kg(p.get('moc')) is None:
+        err.append(f'Mốc kg đầu "{t(p.get("moc"))}" không phải số kg hợp lệ')
     inc = num(p.get('tiep_theo')) or 5000
     g_hcm, g_tinh = num(p.get('hcm')), num(p.get('tinh'))
-    moc2 = num(p.get('moc2'))
+    moc2 = kg(p.get('moc2'))
+    if t(p.get('moc2')) and moc2 is None:
+        err.append(f'Mốc kg bậc 2 "{t(p.get("moc2"))}" không phải số kg hợp lệ')
+    if moc2 is not None and moc2 <= moc:
+        err.append(f'Mốc kg bậc 2 ({moc2}kg) phải lớn hơn mốc kg đầu ({moc}kg)')
+        moc2 = None
+    if moc2 and not num(p.get('hcm2')):
+        err.append('Có bậc giá thứ 2 nhưng thiếu giá HCM - HCM của bậc 2')
+    if moc2 and not num(p.get('tinh2')):
+        err.append('Có bậc giá thứ 2 nhưng thiếu giá HCM - TỈNH của bậc 2')
+    if not moc2 and (num(p.get('hcm2')) or num(p.get('tinh2'))):
+        err.append('Có giá bậc 2 nhưng chưa nhập mốc kg bậc 2')
     if not g_hcm or not g_tinh:
         err.append('Thiếu giá HCM - HCM hoặc HCM - TỈNH')
     else:

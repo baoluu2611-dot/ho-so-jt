@@ -56,6 +56,17 @@ def money(n):
     return f'{int(n):,}'.replace(',', '.')
 
 
+def _kg(s):
+    """Mốc kg trong bảng cước: '2' -> 2, '2.5' -> 2.5 (số nguyên giữ là int để in '2Kg')."""
+    try:
+        x = float(str(s).strip('.'))
+    except ValueError:
+        return None
+    if x <= 0:
+        return None
+    return int(x) if x == int(x) else x
+
+
 def parse_cuoc(text):
     """Đọc cột cước -> {zone: {'tiers': [(tu_kg, den_kg, gia), ...], 'inc': gia_moi_kg}} cho 4 vùng.
     Hỗ trợ: W<=2KG: 16000 / 2KG-5KG: 22000 / 5KG<W: mỗi KG tiếp theo +5000 (1 hoặc nhiều bậc)."""
@@ -65,11 +76,13 @@ def parse_cuoc(text):
     found = {}
     for i in range(1, len(blocks), 2):
         body = blocks[i + 1]
-        a = re.search(r'W?<=(\d+)KG:?(\d+)', body)
-        mids = re.findall(r'(\d+)KG?-(\d+)KG:?(\d+)', body)
+        a = re.search(r'W?<=([\d.]+)KG:?(\d+)', body)
+        mids = re.findall(r'([\d.]+)KG?-([\d.]+)KG:?(\d+)', body)
         b = re.search(r'TIEPTHEO:?\+?(\d+)', body)
         if a and b:
-            tiers = [(0, int(a.group(1)), int(a.group(2)))] + [(int(x), int(y), int(p)) for x, y, p in mids]
+            tiers = [(0, _kg(a.group(1)), int(a.group(2)))] + [(_kg(x), _kg(y), int(p)) for x, y, p in mids]
+            if any(lo is None or hi is None for lo, hi, _ in tiers):
+                continue        # mốc kg không đọc được -> coi như thiếu vùng, báo lỗi ở ngoài
             found[blocks[i]] = {'tiers': tiers, 'inc': int(b.group(1))}
     if 'TOANQUOC' in found:
         for k in ('NOITINH', 'NOIMIEN', 'CANMIEN', 'LIENMIEN'):
@@ -114,8 +127,8 @@ def pct_text(w):
 def tier_labels(shape):
     labels = []
     for lo, hi in shape:
-        labels.append(f'Dưới hoặc bằng {hi}Kg' if lo == 0 else f'Trên {lo}Kg đến {hi}Kg')
-    labels.append(f'Trên {shape[-1][1]}Kg, mỗi 1Kg tiếp theo')
+        labels.append(f'Dưới hoặc bằng {hi:g}Kg' if lo == 0 else f'Trên {lo:g}Kg đến {hi:g}Kg')
+    labels.append(f'Trên {shape[-1][1]:g}Kg, mỗi 1Kg tiếp theo')
     return labels
 
 
@@ -184,8 +197,6 @@ def check(d, kind):
                 err.append(f'Phí bảo hiểm {w}: chưa hỗ trợ — cần Team HĐ duyệt câu chữ')
         if clean(d['AU']):
             cuoc, notes = parse_cuoc(clean(d['AU']))
-            if cuoc and kind == 'PLC' and len(cuoc['_shape']) > 1:
-                err.append('Giá nhiều bậc: bảng cước Phụ lục C không có dòng trống — cần hỏi Team HĐ cách ghi')
             if not cuoc:
                 err.append('Không đọc được bảng cước (cột AU). Ghi theo dạng: "HCM - HCM W<=2KG: 20.000 VND / 2<W: mỗi KG tiếp theo +8.000 VND / HCM - TỈNH ..." hoặc theo 4 vùng NỘI TỈNH/NỘI MIỀN/CẬN MIỀN/LIÊN MIỀN')
             warn += notes
@@ -268,6 +279,10 @@ def fee_ops(d, kind):
     ops, shape = [], cuoc['_shape']
     labels = tier_labels(shape)
     default = ['Dưới hoặc bằng 2Kg', 'Trên 2Kg, mỗi 1Kg tiếp theo']
+    if kind == 'PLC' and len(labels) > 2:
+        # mẫu Phụ lục C chỉ in sẵn 2 dòng cước -> chép thêm dòng từ dòng cuối của bảng
+        ops.append({'op': 'clone_row', 'table_anchor': 'Dưới hoặc bằng 2Kg', 'row': -1,
+                    'count': len(labels) - 2})
     for r, lab in enumerate(labels, start=1):
         if r > 2 or lab != default[r - 1]:
             ops.append({'op': 'cell', 'table_anchor': 'Dưới hoặc bằng 2Kg', 'row': r, 'col': 0, 'value': lab})

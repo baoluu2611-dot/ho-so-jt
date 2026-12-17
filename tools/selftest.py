@@ -64,6 +64,20 @@ def chu(path, loc=None):
     return out
 
 
+def bang_cuoc(path):
+    """Các dòng của bảng cước (dòng -> danh sách ô), để kiểm đủ bậc giá và đúng số cột."""
+    r = etree.fromstring(zipfile.ZipFile(path).read('word/document.xml'))
+    for t in r.iter(W + 'tbl'):
+        if 'Khối lượng' not in ''.join(x.text or '' for x in t.iter(W + 't')):
+            continue
+        rows = []
+        for tr in t.findall(W + 'tr'):
+            rows.append([re.sub(r'\s+', ' ', ''.join(x.text or '' for x in tc.iter(W + 't'))).strip()
+                         for tc in tr.findall(W + 'tc')])
+        return rows
+    return []
+
+
 def toan_van(path):
     r = etree.fromstring(zipfile.ZipFile(path).read('word/document.xml'))
     return re.sub(r'\s+', ' ', ''.join(t.text or '' for t in r.iter(W + 't')))
@@ -133,7 +147,8 @@ def ca_hop_dong(we, tpl, out, ten, f, cho_doi):
     return os.path.join(thu_muc, [x for x in ds if x.endswith('.xlsx')][0])
 
 
-def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=None):
+def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=None,
+               bang_mong=None, giu_nguyen=None):
     global so_ca; so_ca += 1
     cu = json.loads(pl.doc_file_cu(xlsx))
     if not check(ten, cu.get('ok'), f'không đọc được file tạo mã: {cu.get("error")}'):
@@ -158,12 +173,21 @@ def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=
         plc = [x for x in os.listdir(thu_muc) if x.startswith('PLC -')]
         if plc:
             doi_chieu_oa(ten, thu_muc, os.path.join(thu_muc, plc[0]))
+            if bang_mong:
+                thuc = bang_cuoc(os.path.join(thu_muc, plc[0]))
+                check(ten, thuc == bang_mong, f'bảng cước PLC sai bậc giá.\n     mong: {bang_mong}\n     thực: {thuc}')
+            for mong in (giu_nguyen or []):
+                check(ten, mong in toan_van(os.path.join(thu_muc, plc[0])),
+                      f'PLC mất nội dung cố định: {mong}')
     else:
         check(ten, not [x for x in os.listdir(thu_muc) if x.startswith('PHIEU OA')],
               'PLA/PLB không kèm Phiếu OA (lấy phiếu OA cũ trên hệ thống)')
     if ky == 'tay':
-        f = [x for x in os.listdir(thu_muc) if x.endswith('.docx')][0]
-        check(ten, 'CHEN KECHAO' in toan_van(os.path.join(thu_muc, f)), 'ký tay: thiếu tên người ký J&T')
+        # kiểm TỪNG phụ lục đã tạo, không lấy file .docx đầu tiên (có thể trúng PHIEU OA)
+        for tag in loai_doi:
+            for f in sorted(x for x in os.listdir(thu_muc) if x.startswith(tag + ' -') and x.endswith('.docx')):
+                check(ten, 'CHEN KECHAO' in toan_van(os.path.join(thu_muc, f)),
+                      f'ký tay: {f} thiếu tên người ký J&T')
 
 
 def main():
@@ -205,12 +229,23 @@ def main():
                     'AU': 'HCM - HCM\nW<=2KG: 22000 VND\n2<W: mỗi KG tiếp theo +9000 VND\n'
                           'HCM - TỈNH\nW<=2KG: 22000 VND\n2<W: mỗi KG tiếp theo +9000 VND',
                     'AY': 'Miễn phí chuyển hoàn'}, ky='tay')
-        # Mẫu PLC không có dòng trống cho giá nhiều mốc -> phải báo lỗi rõ cho Sale, không tạo file sai
-        ca_phu_luc(pl, fm, tpl, out, 'PLC giá nhiều mốc (phải báo lỗi hướng dẫn)', x_ct, ['PLC'],
+        # PLC giá nhiều bậc: mẫu chỉ in sẵn 2 dòng -> chép thêm dòng, KHÔNG được mất bậc giá
+        ca_phu_luc(pl, fm, tpl, out, 'PLC giá 3 bậc (chép thêm dòng bảng cước)', x_ct, ['PLC'],
                    {'AU': 'HCM - HCM\nW<=2KG: 22000 VND\nTrên 2KG-5KG: 30000 VND\n'
                           '5KG<W: mỗi KG tiếp theo +9000 VND\nHCM - TỈNH\nW<=2KG: 22000 VND\n'
                           'Trên 2KG-5KG: 30000 VND\n5KG<W: mỗi KG tiếp theo +9000 VND'},
-                   cho_loi='bảng cước Phụ lục C không có dòng trống')
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 2Kg', '22.000', '22.000', '22.000', '22.000'],
+                              ['Trên 2Kg đến 5Kg', '30.000', '30.000', '30.000', '30.000'],
+                              ['Trên 5Kg, mỗi 1Kg tiếp theo', '9.000', '9.000', '9.000', '9.000']],
+                   giu_nguyen=['Trong đó'])
+        # PLC giá 2,5kg: mốc kg thập phân không được biến thành 25kg
+        ca_phu_luc(pl, fm, tpl, out, 'PLC mốc 2,5kg (số thập phân)', x_ct, ['PLC'],
+                   {'AU': 'HCM - HCM\nW<=2.5KG: 21000 VND\n2.5<W: mỗi KG tiếp theo +9000 VND\n'
+                          'HCM - TỈNH\nW<=2.5KG: 21000 VND\n2.5<W: mỗi KG tiếp theo +9000 VND'},
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 2.5Kg', '21.000', '21.000', '21.000', '21.000'],
+                              ['Trên 2.5Kg, mỗi 1Kg tiếp theo', '9.000', '9.000', '9.000', '9.000']])
     if x_hkd:
         ca_phu_luc(pl, fm, tpl, out, 'PLA hộ kinh doanh (đổi tài khoản ngân hàng)', x_hkd, ['PLA'],
                    {'AJ': 'HO KINH DOANH MAU', 'AK': '999888777', 'AL': 'Techcombank - Chi nhánh Hồ Chí Minh'})

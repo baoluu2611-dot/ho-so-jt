@@ -145,7 +145,10 @@ def chay_pl(req_json, images_json, old_path, tpl_dir, out_dir, today=None):
         err.append('Mã KH J&T chưa đúng (vd 028LC33021)')
     ngay = q.get('ngay') or today.strftime('%d/%m/%Y')
     ngay_hd = _ngay_tu_so_hd(hd_no)
-    if ngay_hd and _to_date(ngay).date() > ngay_hd + dt.timedelta(days=364):
+    if not ngay_hd:
+        err.append(f'Không đọc được ngày hiệu lực hợp đồng từ số HĐ "{hd_no or "(trống)"}" — không làm phụ lục được. '
+                   f'Số hợp đồng phải bắt đầu bằng ngày ký dạng ddmmyy (vd 170926/HDCPN - ...)')
+    elif _to_date(ngay).date() > ngay_hd + dt.timedelta(days=364):
         err.append(f'Hợp đồng ký ngày {ngay_hd:%d/%m/%Y} đã hết hạn (quá 1 năm) — phải làm hợp đồng mới, không làm phụ lục')
     loai_doi = [k for k in ('PLA', 'PLB', 'PLC') if k in q.get('loai_doi', [])]
     if not loai_doi:
