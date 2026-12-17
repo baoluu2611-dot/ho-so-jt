@@ -666,11 +666,16 @@ function noChungTu(){
 }
 /* nhắc nhở — hiện ở phần "Hồ sơ hợp lệ", KHÔNG chặn gửi */
 function localWarns(f){
-  const w = [], lo = giaThap(), sl = digits(v("h_sl"));
-  if (digits(v("p_hcm")) && digits(v("p_tinh")) && digits(v("p_hcm")) < 22000 && digits(v("p_tinh")) < 22000 && sl && sl < 1500)
+  const w = [], sl = digits(v("h_sl"));
+  /* "giá thấp, sản lượng thấp" dùng đúng ngưỡng web đã có từ trước (2 tuyến dưới 22.000đ, dưới 1.500 đơn/tháng),
+     không tự đặt thêm ngưỡng mới */
+  const giaThapSlThap = digits(v("p_hcm")) && digits(v("p_tinh")) && digits(v("p_hcm")) < 22000
+    && digits(v("p_tinh")) < 22000 && sl && sl < 1500;
+  if (giaThapSlThap){
     w.push(`Giá cả 2 tuyến dưới 22.000đ mà sản lượng cam kết chỉ ${sl} đơn/tháng (thường yêu cầu từ 1.500 đơn/tháng): xác nhận lại sản lượng với khách trước khi gửi.`);
-  if (isFinite(lo) && lo <= 18000 && sl && sl < 1500 && !images.gia_doi_thu.length)
-    w.push("Khách đi giá thấp mà sản lượng thấp: tài liệu PKD yêu cầu hình sản lượng của đối thủ. Nên chụp kèm vào ô ảnh giá/sản lượng đối thủ.");
+    if (!images.gia_doi_thu.length)
+      w.push("Khách đi giá thấp mà sản lượng thấp: tài liệu PKD yêu cầu hình sản lượng của đối thủ. Nên chụp kèm vào ô ảnh giá / sản lượng đối thủ.");
+  }
   noChungTu().forEach(x => w.push(`Hồ sơ còn nợ chứng từ: ${x.ten} — lý do: ${x.ly_do}. Phải bổ sung sau, hồ sơ chưa đủ chứng từ.`));
   return w;
 }
