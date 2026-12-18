@@ -285,7 +285,7 @@ def party_ops(d, canhan, partial=False):
          'anchor': ['Ngân hàng [Tên Ngân hàng]', 'Ngân hàng: [Tên Ngân hàng]', 'Ngân hàng:  [Tên Ngân hàng]'],
          'values': [ten_ngan_hang(v('AL'))]})
     if not canhan:
-        add({'op': 'row', 'table_anchor': name_ph, 'label': 'Đại diện bởi',
+        add({'op': 'row', 'table_anchor': name_ph, 'label': 'Đại diện bởi', 'bold_first': True,
              'values': [clean(d['U']).upper() or None, v('V')]})
     ten = (clean(d['U']).upper() if canhan else clean(d['T'])) or None
     add({'op': 'slots', 'anchor': name_ph, 'values': [ten]})  # tên cuối cùng (anchor bảng dùng text gốc)

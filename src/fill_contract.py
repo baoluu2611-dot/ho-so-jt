@@ -115,6 +115,22 @@ _TRUOC_COLOR = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps',
                 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden']
 
 
+def in_dam(p, start, n):
+    """In đậm đúng đoạn chữ [start, start+n) của đoạn văn p (tên người đại diện)."""
+    pos = 0
+    for r in p.iter(q('r')):
+        t = ''.join(x.text or '' for x in r.iter(q('t')))
+        a, b = pos, pos + len(t)
+        pos = b
+        if not t or b <= start or a >= start + n:
+            continue
+        pr = r.find(q('rPr'))
+        if pr is None:
+            pr = etree.Element(q('rPr')); r.insert(0, pr)
+        if pr.find(q('b')) is None:
+            pr.insert(0, etree.Element(q('b')))
+
+
 def den(p):
     """Chữ đã điền phải màu ĐEN theo Canva (mẫu Phụ lục C / Phiếu OA in sẵn chữ đỏ)."""
     for r in p.iter(q('r')):
@@ -209,6 +225,8 @@ def main(src, ops_path, dst, report_path):
             for m, v in reversed(list(zip(matches, op['values']))):
                 if v is not None:
                     replace_span(p, m.start(), m.end(), str(v))
+            if op.get('bold_first') and matches and op['values'][0] is not None:
+                in_dam(p, matches[0].start(), len(str(op['values'][0])))
             touched.add(id(p)); log.append((found_label + ': ' + old, ptext(p)))
         elif kind == 'cell':
             p = find_para(body, op['table_anchor'])

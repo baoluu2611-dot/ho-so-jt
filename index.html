@@ -736,7 +736,7 @@ function engine(){
     if (typeof loadPyodide !== "function") throw new Error("không tải được pyodide.js");
     const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/"});
     await py.loadPackage(["lxml","Pillow"]);
-    const res = await fetch("bundle.json?v=181226b"); const b64 = (await res.json()).b64;
+    const res = await fetch("bundle.json?v=181226c"); const b64 = (await res.json()).b64;
     const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     py.unpackArchive(bin.buffer, "zip", {extractDir: "/app"});
     /* tên file tiếng Việt trong zip có thể bị đọc sai mã (cp437) -> đổi lại cho đúng */
