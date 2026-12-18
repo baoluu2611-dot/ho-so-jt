@@ -1,9 +1,13 @@
 const { chromium } = require('playwright');
-const D = '/tmp/claude-0/-home-user-ho-so-jt/67ee98c4-f9cd-528d-9938-5c67850bcb2d/scratchpad/';
+// Chạy python tools/mau_e2e.py rồi đặt JT_FIXTURES theo dòng cuối.
+if (!process.env.JT_FIXTURES) throw new Error('Thiếu JT_FIXTURES');
+const D = process.env.JT_FIXTURES + '/';
 let bad = 0;
 const ok = (ten, dieu, chi_tiet) => { if (!dieu){ bad++; console.log('  ❌ ' + ten + (chi_tiet ? ' | ' + chi_tiet : '')); } else console.log('  ✓ ' + ten); };
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
+  await p.clock.setFixedTime(new Date('2026-12-18T02:00:00Z'));
+  await p.route(/https?:\/\/script\.google(?:usercontent)?\.com\//, route => route.abort());
   const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0,200)));
   await p.goto('http://127.0.0.1:8731/index.html', { waitUntil: 'load', timeout: 60000 });
 

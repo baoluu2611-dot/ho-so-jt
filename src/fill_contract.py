@@ -390,6 +390,9 @@ def main(src, ops_path, dst, report_path):
     for (xb, tb), (xa, ta) in zip(seq_before, seq_after):
         if xb != xa:
             errors.append('Đoạn ngoài phạm vi bị đổi: ' + tb[:80])
+    for paragraph in body.iter(q('p')):
+        if 'ĐỀ XUẤT DUYỆT GIÁ' in ptext(paragraph).upper():
+            den(paragraph)
     new_xml = etree.tostring(root, xml_declaration=True, encoding='UTF-8', standalone=True)
 
     rep = [f'MẪU: {src}', f'KẾT QUẢ: {dst}', '']

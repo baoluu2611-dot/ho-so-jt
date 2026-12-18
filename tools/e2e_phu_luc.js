@@ -1,13 +1,17 @@
 const { chromium } = require('playwright');
-const M = '/tmp/claude-0/-home-user-ho-so-jt/67ee98c4-f9cd-528d-9938-5c67850bcb2d/scratchpad/mau/';
-const D = '/tmp/claude-0/-home-user-ho-so-jt/67ee98c4-f9cd-528d-9938-5c67850bcb2d/scratchpad/';
-const XL = M + '4 - KHACH NHIEU BAC GIA/FILE TAO MA - CONG TY TNHH MAU.xlsx';
-const HD = M + '4 - KHACH NHIEU BAC GIA/171226_HDCPN - Cong ty TNHH Mau - CN hcm - hcm.docx';
+// Chạy python tools/mau_e2e.py rồi đặt JT_FIXTURES theo dòng cuối.
+if (!process.env.JT_FIXTURES) throw new Error('Thiếu JT_FIXTURES');
+const D = process.env.JT_FIXTURES + '/';
+const M = D + 'mau/';
+const XL = M + 'FILE TAO MA - CONG TY TNHH MAU.xlsx';
+const HD = M + '171226_HDCPN - Cong ty TNHH Mau - CN hcm - hcm.docx';
 let bad = 0;
 const ok = (t, c, ct) => { if (!c){ bad++; console.log('  ❌ ' + t + (ct ? ' | ' + ct : '')); } else console.log('  ✓ ' + t); };
 const doi = async (p, sel, ms=90) => { for (let i=0;i<ms;i++){ const t = await p.textContent(sel).catch(()=>''); if (t && !/Đang/.test(t)) return t; await p.waitForTimeout(500);} return await p.textContent(sel).catch(()=>''); };
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
+  await p.clock.setFixedTime(new Date('2026-12-18T02:00:00Z'));
+  await p.route(/https?:\/\/script\.google(?:usercontent)?\.com\//, route => route.abort());
   const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0,200)));
   await p.goto('http://127.0.0.1:8731/index.html', { waitUntil: 'load', timeout: 60000 });
   await p.click('#tab-pl');

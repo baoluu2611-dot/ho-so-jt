@@ -485,7 +485,7 @@ function veBac(){
 }
 /* xem trước đúng dòng chữ sẽ ghi vào file tạo mã / hợp đồng */
 function veXemGia(){
-  const moc = v("p_moc") || "2", inc = so(v("p_inc")) || 5000;
+  const moc = v("p_moc") || "?", inc = so(v("p_inc")) || "?";
   const bac = BAC.filter(b => String(b.den || "").trim()).map(b => ({den: String(b.den).trim(), hcm: so(b.hcm) || "", tinh: so(b.tinh) || ""}));
   $("p_xem").textContent = viecGia(moc, so(v("p_hcm")) || "", so(v("p_tinh")) || "", inc, bac);
 }
@@ -659,6 +659,7 @@ function localChecks(f){
   if (f.loai !== "canhan" && f.ky === "online" && !$("xn_token").checked) e.push("Công ty / hộ KD ký online phải có USB Token: tick xác nhận, không có thì chọn Ký tay (mục 2)");
   if (f.loai === "canhan" && f.ky === "tay" && !v("k_lydotay")) e.push("Khách cá nhân mặc định ký online: chọn ký tay thì ghi lý do (mục 2)");
   /* mốc kg: số nguyên dương, tăng dần, không trùng; mỗi mốc thêm phải đủ giá 2 tuyến (mục 7) */
+  if (!so(v("p_inc"))) e.push("Nhập giá mỗi kg tiếp theo (mục 7)");
   if (!nguyenDuong(v("p_moc"))) e.push(`Mốc kg đầu "${v("p_moc")}" phải là số kg nguyên dương (2, 3, 5...). Không nhận kg lẻ như 2,5 (mục 7)`);
   let truoc = nguyenDuong(v("p_moc")) ? Number(v("p_moc")) : null;
   BAC.forEach((b, i) => {
@@ -960,6 +961,12 @@ $("btn-send").onclick = async () => {
     if (!res.ok) throw new Error(res.error);
     lastCode = code; $("formmsg").textContent = "";
     showDone(code, res.phi, res.tu_duyet);
+    if (rec.no_chung_tu){
+      const note = document.createElement("div");
+      note.className = "note bad";
+      note.textContent = "Còn nợ chứng từ: " + rec.no_chung_tu + ". Chưa xác minh Sheet đã lưu khoản nợ. Báo PIC kèm mã hồ sơ " + code + " để theo dõi.";
+      $("done-body").prepend(note);
+    }
   } catch(err){ $("formmsg").textContent = "Gửi chưa được: " + (err && err.message || err); btn.disabled = false; }
 };
 const NHAC_OA = `<div class="note warn">Việc còn lại sale tự làm: tạo CRM buổi hẹn và gắn link OA; nhập OA tay đúng mặt hàng, sản lượng cam kết như file tạo mã.</div>`;
@@ -1020,9 +1027,23 @@ function docGia(au){
     if (!a) continue;
     const mids = [...body.matchAll(/([\d.,]+)\s*KG\s*-\s*([\d.,]+)\s*KG\s*:\s*(\d+)/gi)];
     const c = body.match(/tiếp theo\s*\+\s*(\d+)/i);
+    const end = body.match(/([\d.,]+)\s*(?:KG)?\s*<\s*W/i);
+    let prev = Number(kg(a[1]));
+    if (z[key] || !prev || !c || !Number(c[1]) || !Number(a[2])) return {bac:[], loi:"thiếu hoặc trùng dữ liệu tuyến"};
+    if ((body.match(/KG\s*:/gi)||[]).length !== mids.length+1)
+      return {bac:[], loi:"có dòng cước không đọc được"};
+    for (const m of mids){
+      if (+kg(m[1]) !== prev || !(+kg(m[2]) > prev) || !Number(m[3]))
+        return {bac:[], loi:"các mốc kg gián đoạn hoặc sai giá"};
+      prev = +kg(m[2]);
+    }
+    if (end && +kg(end[1]) !== prev) return {bac:[], loi:"mốc tính kg tiếp theo khác mốc cuối"};
     z[key] = {moc: kg(a[1]), g1: a[2], inc: c ? c[1] : "", bac: mids.map(m => ({den: kg(m[2]), gia: m[3]}))};
   }
   const h = z.hcm || {}, t = z.tinh || {}, r = {bac: []};
+  if (!h.moc || !t.moc || +h.moc !== +t.moc || +h.inc !== +t.inc ||
+      h.bac.length !== t.bac.length || h.bac.some((b,i)=>+b.den !== +t.bac[i].den))
+    return {bac:[], loi:"thiếu tuyến hoặc hai tuyến khác mốc kg / giá kg tiếp theo"};
   if (h.moc || t.moc) r.moc = h.moc || t.moc;
   if (h.g1) r.hcm = h.g1;
   if (t.g1) r.tinh = t.g1;
@@ -1056,11 +1077,32 @@ function tuAI(d){
     AV: "KHÔNG", AX: "Miễn phí phí thu hộ", AY: d.phi_chuyen_hoan === "50" ? "50% (năm mươi phần trăm) cước vận chuyển" : "Miễn phí chuyển hoàn"};
   if (d.phi_khai_gia !== null && d.phi_khai_gia !== undefined && s(d.phi_khai_gia) !== "") c.AW = String(Number(String(d.phi_khai_gia).replace(",", ".")) / 100);
   const bc = Array.isArray(d.bang_cuoc) ? d.bang_cuoc : [];
-  const dau = bc.find(x => !/tiếp theo/i.test(x.nhan || "")), tiep = bc.find(x => /tiếp theo/i.test(x.nhan || ""));
-  if (dau){ const moc = ((dau.nhan || "").match(/([\d.,]+)\s*kg/i) || [0,"2"])[1].replace(",", ".");
-    const n = v => String(v ?? "").replace(/\D/g, "");
-    c.AU = viecGia(moc, n(dau.noi_tinh), n(dau.lien_mien || dau.can_mien || dau.noi_mien), n(tiep && (tiep.noi_tinh || tiep.lien_mien)) || "5000"); }
-  return {ok: true, nguon: "ai", hd_no: s(d.hd_no), ngay_hd: s(d.ngay_hd), canhan, ma_kh: "", da_co: [], hien_tai: c, canh_bao: s(d.canh_bao)};
+  // Chỉ đối chiếu với Excel. Không tự điền 2kg hay 5.000đ khi OCR thiếu dòng.
+  const rows = [], price = v => {
+    const text = s(v).replace(/\s*(?:đ|₫|vnd)$/i,"").trim();
+    return /^(?:\d+|\d{1,3}(?:[., ]\d{3})+)$/.test(text) ? text.replace(/\D/g,"") : "";
+  };
+  let inc = "", valid = true;
+  for (const x of bc){
+    const hcm = price(x.noi_tinh);
+    const rates = [x.noi_mien,x.can_mien,x.lien_mien].map(price).filter(Boolean);
+    const tinh = rates[0], label = s(x.nhan);
+    const marks = [...label.matchAll(/(\d+(?:[.,]\d+)?)\s*kg/gi)].map(m=>m[1].replace(",","."));
+    if (!+hcm || !+tinh || rates.some(v=>v!==tinh) || inc){valid=false;break;}
+    if (/tiếp theo/i.test(label)){
+      if (!rows.length || hcm!==tinh || (marks.length>1 && +marks[0]!==+rows.at(-1).den)) valid=false;
+      inc=hcm;
+    } else {
+      const den = marks.at(-1), prev = +(rows.at(-1)?.den || 0);
+      if (!(+den>prev) || (marks.length>1 && +marks[0]!==prev)){valid=false;break;}
+      rows.push({den,hcm,tinh});
+    }
+  }
+  if (valid && rows.length && inc){
+    const [first,...rest]=rows;
+    c.AU=viecGia(first.den,first.hcm,first.tinh,inc,rest);
+  }
+  return {ok: true, nguon: "ai", hd_no: s(d.hd_no), ngay_hd: s(d.ngay_hd), ngay_tren_hd: s(d.ngay_tren_hd || d.ngay_hd), canhan, ma_kh: "", da_co: [], hien_tai: c, canh_bao: s(d.canh_bao)};
 }
 
 
@@ -1085,6 +1127,7 @@ function giaCu(){ return docGia(((PL && PL.hien_tai) || {}).AU); }
 /* chỗ nào của bảng giá cũ web không đọc được -> nêu tên, KHÔNG tự đoán, không gán mặc định */
 function giaCuThieu(){
   const g = giaCu(), t = [];
+  if (g.loi) return [g.loi];
   if (!g.moc) t.push("mốc kg đầu");
   if (!g.hcm) t.push("giá HCM → HCM");
   if (!g.tinh) t.push("giá HCM → tỉnh");
@@ -1111,7 +1154,7 @@ function plgDoc(){   /* đọc lại từ các ô nhập */
 }
 function plgAU(){    /* dòng chữ bảng giá mới, đúng cách ghi của file tạo mã */
   const b = plgDoc();
-  return viecGia(String(b.moc).trim() || "2", so(b.hcm) || "", so(b.tinh) || "", so(b.inc) || 5000,
+  return viecGia(String(b.moc).trim(), so(b.hcm) || "", so(b.tinh) || "", so(b.inc) || "",
     b.bac.filter(x => String(x.den || "").trim()).map(x => ({den: String(x.den).trim(), hcm: so(x.hcm) || "", tinh: so(x.tinh) || ""})));
 }
 function vePLG(){
@@ -1121,9 +1164,11 @@ function vePLG(){
   if (!PLG) plgNap();
   $("plg_cu").textContent = ((PL.hien_tai || {}).AU || "(file tạo mã không có bảng giá)");
   const thieu = giaCuThieu();
-  $("plg_thieu").hidden = !thieu.length;
+  const le = [PLG.moc, ...PLG.bac.map(x=>x.den)].some(x=>x && !Number.isInteger(Number(x)));
+  $("plg_thieu").hidden = !thieu.length && !le;
+  if (le) $("plg_thieu").textContent = "Hồ sơ cũ có mốc kg lẻ. Giữ nguyên nếu khách không yêu cầu đổi.";
   if (thieu.length) $("plg_thieu").innerHTML = "<b>Web không đọc được " + thieu.length + " chỗ của bảng giá cũ:</b> " + esc(thieu.join(", ")) +
-    ". Xem hợp đồng / phụ lục gần nhất rồi tự điền vào bảng bên dưới. Web không tự đoán giá.";
+    ". Kiểm tra lại file tạo mã mới nhất với Team HĐ trước khi lập PLC.";
   for (const [id, val] of [["plg_moc", PLG.moc], ["plg_hcm", PLG.hcm], ["plg_tinh", PLG.tinh], ["plg_inc", PLG.inc]])
     if ($(id) && document.activeElement !== $(id)) $(id).value = val;
   $("plg_bacs").innerHTML = PLG.bac.map((b, i) => `
@@ -1271,7 +1316,7 @@ function plHan(){
   const tuHD = docDMY(plHD && plHD.data && plHD.data.ngay_tren_hd);
   if (tuSo && tuHD && isoNgay(tuSo) !== isoNgay(tuHD))
     return {doc: false, lech: true, tuSo, tuHD, han: null, het: false};
-  const hl = tuHD || tuSo;
+  const hl = tuSo;
   if (!hl) return {doc: false, lech: false, han: null, het: false};
   const hetTu = congThang(hl, 12);                   /* từ ngày này là HẾT hiệu lực */
   const c = new Date(hetTu.y, hetTu.m - 1, hetTu.d); c.setDate(c.getDate() - 1);
@@ -1292,6 +1337,12 @@ function veThongTin(){
             : hh.lech ? ` — <b>ngày trên hợp đồng (${esc(vnNgay(hh.tuHD))}) khác ngày trong số hợp đồng (${esc(vnNgay(hh.tuSo))}): kiểm tra lại, web không tự chọn</b>`
                       : " — <b>không đọc được Ngày Hiệu Lực, không làm phụ lục được</b>") +
     `<br>Phụ lục đã có: <b>${esc((r.da_co || []).join(", ") || "chưa có")}</b>` + lichSuHtml(r);
+  const end = docDMY((r.goc || c).BC);
+  if (hh.doc && end && isoNgay(end) !== isoNgay(hh.ngayCuoi)){
+    box.className = "note " + (het ? "bad" : "warn");
+    box.innerHTML += "<br><b>Ngày cuối trên Excel là " + vnNgay(end) +
+      ", khác cách tính 12 tháng trên hợp đồng. Xác nhận với Team HĐ trước khi nộp.</b>";
+  }
 }
 /* các phụ lục trước đã đổi gì (đọc từ file tạo mã): để sale biết thông tin mới nhất */
 const TEN_COT = {AI: "SĐT", AN: "Gmail", AH: "Địa chỉ", AJ: "Chủ TK", AK: "Số TK", AL: "Ngân hàng", AZ: "Lịch đối soát", AU: "Bảng giá", AW: "Phí khai giá", AY: "Phí chuyển hoàn", AX: "Phí thu hộ", AV: "Chiết khấu", AO: "Sản lượng"};
@@ -1306,6 +1357,7 @@ function lichSuHtml(r){
 }
 $("pl_xlsx").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  $("pl_rows").replaceChildren();
   const msg = $("pl_xlsxmsg"); PL = null; PLG = null; plOld = null; $("pl_info").hidden = true; lamLai.clear(); plGui = null; $("pl_lamlai").hidden = true; veBang();
   try {
     if (!/\.xlsx$/i.test(f.name)) throw new Error("phải là file .xlsx (file tạo mã)");
@@ -1339,6 +1391,8 @@ function soSanh(a, b){   // a: file tạo mã, b: hợp đồng gốc
   const ga = docGia(A.AU), gb = docGia(B.AU);
   for (const [k, t] of [["hcm", "Giá HCM → HCM"], ["tinh", "Giá HCM → tỉnh"], ["moc", "Mốc kg đầu"], ["inc", "Mỗi kg tiếp theo"]])
     if (ga[k] && gb[k] && Number(ga[k]) !== Number(gb[k])) lech.push(`${t}: file tạo mã ${ga[k]} ≠ hợp đồng ${gb[k]}`);
+  if (ga.loi || gb.loi) lech.push("Chưa đối chiếu được đầy đủ bảng giá, kiểm tra từng mốc với hợp đồng gốc");
+  else if (JSON.stringify(ga.bac)!==JSON.stringify(gb.bac)) lech.push("Số mốc, khối lượng hoặc giá ở các bậc sau khác hợp đồng gốc");
   if (pctTxt(A.AW) && pctTxt(B.AW) && pctTxt(A.AW) !== pctTxt(B.AW)) lech.push(`Phí khai giá: file tạo mã ${pctTxt(A.AW)}% ≠ hợp đồng ${pctTxt(B.AW)}%`);
   return lech;
 }
@@ -1433,19 +1487,19 @@ function plReq(){
       const kg = soTP2(nho("pc_kg")); if (kg !== null) moi.AW = String(kg / 100);
       if (nho("pc_hoan") === "mien") moi.AY = "Miễn phí chuyển hoàn"; else if (nho("pc_hoan") === "50") moi.AY = HOAN_50;
     }
-    if (!c.AX) moi.AX = "Miễn phí phí thu hộ";
-    if (!c.AV) moi.AV = "KHÔNG";
+
   }
+  if (tags.includes("PLC") && !moi.AU) moi.AU = c.AU;
   const [y, m, d] = (v("pl_ngay") || todayISO()).split("-");
   return {sale: {ten: v("s_ten"), msnv: v("s_msnv"), khu: v("s_khu"), sdt: v("s_sdt")}, ma_kh: v("pl_makh").replace(/\s/g, "").toUpperCase(), xn_makh: $("xn_makh").checked,
     ngay: `${d}/${m}/${y}`, loai_doi: tags, hien_tai: c, hd_no: PL.hd_no, da_co: PL.da_co || [], sheet: PL.sheet || "MẪU HĐ",
-    dong_hd: PL.dong_hd || 2, moi, ky: v("pl_ky")};
+    ngay_tren_hd: plHD?.data?.ngay_tren_hd || "", dong_hd: PL.dong_hd || 2, moi, ky: v("pl_ky")};
 }
 /* kiểm tra bảng giá sau điều chỉnh của phụ lục C */
 function loiBangGia(){
   if (!PL || !PLG) return [];
   const e = [], m = plgDoc(), g0 = giaCu();
-  const leCu = x => x && Number(x) !== Math.trunc(Number(x));   /* kg lẻ của hồ sơ cũ: giữ nguyên, chỉ cảnh báo */
+  const leCu = x => x && Number.isFinite(Number(x)) && Number(x) !== Math.trunc(Number(x));   /* kg lẻ của hồ sơ cũ: giữ nguyên, chỉ cảnh báo */
   const kiemMoc = (val, cuVal, ten) => {
     const t = String(val ?? "").trim();
     if (!t) return `${ten}: chưa nhập số kg (mục 5)`;
@@ -1469,9 +1523,9 @@ function loiBangGia(){
   });
   const thieu = giaCuThieu();
   if (thieu.length && !e.length)
-    e.push(`Web không đọc được ${thieu.length} chỗ của bảng giá cũ (${thieu.join(", ")}): xem lại hợp đồng / phụ lục gần nhất rồi điền đủ vào bảng giá sau điều chỉnh (mục 5)`);
+    e.push(`Web không đọc được ${thieu.length} chỗ của bảng giá cũ (${thieu.join(", ")}): kiểm tra lại file tạo mã với Team HĐ trước khi lập PLC`);
   /* đổi giá mà bảng mới y hệt bảng cũ -> không có gì để làm phụ lục */
-  if (!e.length && plgAU().replace(/\s+/g, "") === String((PL.hien_tai || {}).AU || "").replace(/\s+/g, "")
+  if (!e.length && JSON.stringify(docGia(plgAU())) === JSON.stringify(g0)
       && !doiChon().includes("phi"))
     e.push("Bảng giá sau điều chỉnh y hệt bảng giá đang áp dụng: sửa đúng chỗ khách yêu cầu, hoặc bỏ tick \"Giá cước\" ở mục 2 (mục 5)");
   return e;
@@ -1517,6 +1571,14 @@ function plLocal(q){
   if (thieuCu.length) e.push("Chưa nhập thông tin đang dùng (cột cũ): " + thieuCu.join(", ") + " (mục 5)");
   if (tuLech().length && !$("xn_tu").checked) e.push("Thông tin cũ lệch file tạo mã: sửa lại hoặc tick đã xem lại hợp đồng gốc (mục 5)");
   if (ch.includes("gia")) e.push(...loiBangGia());
+  if (ch.includes("phi") && PL){
+    const old = PL.hien_tai, fee = q.moi;
+    if (!ch.includes("gia") && giaCuThieu().length) e.push("PLC cần bảng giá hiện tại đầy đủ, kiểm tra lại file tạo mã.");
+    const priceChanged = ch.includes("gia") && JSON.stringify(docGia(fee.AU)) !== JSON.stringify(giaCu());
+    if (!priceChanged && (fee.AW == null || Number(fee.AW) === Number(old.AW))
+        && (!fee.AY || /50/.test(fee.AY) === /50/.test(old.AY || "")))
+      e.push("Giá và phí không thay đổi. Kiểm tra lại mục 5.");
+  }
   if (ch.includes("phi") && soTP2(nho("pc_kg")) === null && !nho("pc_hoan")) e.push("Chưa nhập phí mới (mục 5)");
   if (!plImgs.tn.length) e.push("Thiếu tin nhắn khách yêu cầu đổi (mục 6)");
   const giam = lyDoGiam();

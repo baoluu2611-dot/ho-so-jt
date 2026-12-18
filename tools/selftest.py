@@ -358,13 +358,12 @@ def main():
                               ['Trên 2Kg đến 5Kg', '30.000', '30.000', '30.000', '30.000'],
                               ['Trên 5Kg, mỗi 1Kg tiếp theo', '9.000', '9.000', '9.000', '9.000']],
                    giu_nguyen=['Trong đó'])
-        # PLC giá 2,5kg: mốc kg thập phân không được biến thành 25kg
-        ca_phu_luc(pl, fm, tpl, out, 'PLC mốc 2,5kg (số thập phân)', x_ct, ['PLC'],
+        ca_phu_luc(pl, fm, tpl, out, 'PLC chặn thêm kg lẻ', x_ct, ['PLC'],
                    {'AU': 'HCM - HCM\nW<=2.5KG: 21000 VND\n2.5<W: mỗi KG tiếp theo +9000 VND\n'
                           'HCM - TỈNH\nW<=2.5KG: 21000 VND\n2.5<W: mỗi KG tiếp theo +9000 VND'},
-                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
-                              ['Dưới hoặc bằng 2,5Kg', '21.000', '21.000', '21.000', '21.000'],
-                              ['Trên 2,5Kg, mỗi 1Kg tiếp theo', '9.000', '9.000', '9.000', '9.000']])
+                   cho_loi='nguyên dương')
+        ca_phu_luc(pl, fm, tpl, out, 'PLC giữ nguyên cả giá và phí', x_ct, ['PLC'],
+                   {'AW':'0.005'}, cho_loi='chưa thay đổi')
     if x_lp:
         # 1 mốc -> nhiều mốc: khách đang 2kg 16.000 + 5.000/kg, nay thêm mốc 3kg 17.000
         ca_phu_luc(pl, fm, tpl, out, 'PLC thêm 1 mốc (2kg 16.000 -> thêm mốc 3kg 17.000)', x_3kg, ['PLC'],

@@ -130,7 +130,9 @@ def build(f, today=None):
         err.append(f'Mốc kg đầu "{t(p.get("moc")) or "(trống)"}" phải là số kg nguyên dương '
                    f'(2, 3, 5...). Không nhận kg lẻ như 2,5')
         moc = 2
-    inc = num(p.get('tiep_theo')) or 5000
+    inc = num(p.get('tiep_theo'))
+    if not inc:
+        err.append('Thiếu giá mỗi kg tiếp theo')
     g_hcm, g_tinh = num(p.get('hcm')), num(p.get('tinh'))
     bac_in = list(p.get('bac') or [])
     if not bac_in and t(p.get('moc2')):   # dạng cũ: 1 mốc thêm

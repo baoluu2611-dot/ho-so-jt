@@ -159,6 +159,10 @@ def chay_pl(req_json, images_json, old_path, tpl_dir, out_dir, today=None):
         # mẫu HĐ: "duy trì hiệu lực trong vòng 12 (mười hai) tháng" kể từ Ngày Hiệu Lực.
         # Ngày cuối cùng còn hiệu lực VẪN làm được phụ lục; từ ngày hết hiệu lực mới chặn.
         het = _cong_thang(ngay_hd, 12)
+        if q.get('ngay_tren_hd') and q['ngay_tren_hd'] != ngay_hd.strftime('%d/%m/%Y'):
+            err.append('Ngày hiệu lực và số hợp đồng không khớp')
+        if _to_date(ngay).date() < ngay_hd:
+            err.append('Ngày phụ lục trước ngày hiệu lực hợp đồng')
         if _to_date(ngay).date() >= het:
             err.append(f'Hợp đồng có hiệu lực từ {ngay_hd:%d/%m/%Y}, hết hiệu lực từ {het:%d/%m/%Y} '
                        f'(12 tháng) — phải làm hợp đồng mới, không làm phụ lục')
@@ -210,6 +214,27 @@ def chay_pl(req_json, images_json, old_path, tpl_dir, out_dir, today=None):
             row['AZ'] = moi['AZ']; mo_ta = 'ĐỔI LỊCH ĐS'
             ops = bfe.header_ops(d, hd_no, False) + [{'op': 'tick', 'anchor': bfe.DOISOAT[bfe.doisoat_key(moi['AZ'])]}]
         else:
+            before, _ = bfe.parse_cuoc(cur.get('AU', ''))
+            after, _ = bfe.parse_cuoc(full.get('AU', ''))
+            if not before or not after:
+                err.append('PLC: cần đối chiếu đủ bảng giá cũ và mới, không tự suy ra mốc bị thiếu')
+                continue
+            old_limits = {hi for _, hi in before['_shape']}
+            if any(hi != int(hi) and hi not in old_limits for _, hi in after['_shape']):
+                err.append('PLC: mốc kg mới phải là số nguyên dương')
+                continue
+            if not all(str(full.get(k, '')).strip() for k in ('AX', 'AV', 'AW', 'AY')):
+                err.append('PLC: thiếu thông tin phí, không tự dùng giá trị mẫu')
+                continue
+            try:
+                same_rate = abs(float(cur.get('AW') or 0) - float(full['AW'])) < 1e-10
+            except ValueError:
+                err.append('PLC: kiểm tra lại phí khai giá')
+                continue
+            if (before == after and same_rate
+                    and bfe.hoan_key(cur.get('AY', '')) == bfe.hoan_key(full.get('AY', ''))):
+                err.append('PLC: giá và phí chưa thay đổi')
+                continue
             for c in PHI:
                 if str(full.get(c, '')).strip() != '':
                     row[c] = float(full[c]) if c == 'AW' else (form_map.num(full[c]) if c == 'AO' else full[c])
@@ -387,9 +412,11 @@ def doc_word(path):
                 out = [ten]
                 for r in rows:
                     lab, v = r[0], num(r[col]) if col < len(r) else 0
-                    m1 = re.match(r'Dưới hoặc bằng\s*(\d+)', lab)
-                    m2 = re.match(r'Trên\s*(\d+)Kg đến\s*(\d+)', lab)
-                    m3 = re.match(r'Trên\s*(\d+)Kg,?\s*mỗi', lab)
+                    m1 = re.match(r'Dưới hoặc bằng\s*(\d+(?:[.,]\d+)?)\s*Kg', lab, re.I)
+                    m2 = re.match(r'Trên\s*(\d+(?:[.,]\d+)?)\s*Kg\s*đến\s*(\d+(?:[.,]\d+)?)\s*Kg', lab, re.I)
+                    m3 = re.match(r'Trên\s*(\d+(?:[.,]\d+)?)\s*Kg,?\s*mỗi', lab, re.I)
+                    if not (m1 or m2 or m3) or not v:
+                        return []
                     if m1:
                         out.append(f'W<={m1.group(1)}KG: {v} VND')
                     elif m2:
@@ -397,7 +424,9 @@ def doc_word(path):
                     elif m3:
                         out.append(f'{m3.group(1)}<W: mỗi KG tiếp theo +{v} VND' if len(rows) == 2 else f'{m3.group(1)}KG<W: mỗi KG tiếp theo +{v} VND')
                 return out
-            cur['AU'] = '\n'.join(khoi(1, 'HCM - HCM') + khoi(2, 'HCM - TỈNH'))
+            local, province = khoi(1, 'HCM - HCM'), khoi(2, 'HCM - TỈNH')
+            if local and province and all(khoi(i, 'HCM - TỈNH') == province for i in (3, 4)):
+                cur['AU'] = '\n'.join(local + province)
     for t in doc.tables:
         for row in t.rows:
             c = cells_tx(row)

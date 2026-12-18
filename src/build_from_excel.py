@@ -83,6 +83,13 @@ def parse_cuoc(text):
             tiers = [(0, _kg(a.group(1)), int(a.group(2)))] + [(_kg(x), _kg(y), int(p)) for x, y, p in mids]
             if any(lo is None or hi is None for lo, hi, _ in tiers):
                 continue        # mốc kg không đọc được -> coi như thiếu vùng, báo lỗi ở ngoài
+            if (blocks[i] in found or int(b.group(1)) <= 0 or
+                    any(hi <= lo or price <= 0 or (j and lo != tiers[j-1][1])
+                        for j, (lo, hi, price) in enumerate(tiers))):
+                return None, ['Mốc giá bị trùng, gián đoạn hoặc giá không hợp lệ']
+            tail = re.search(r'([\d.,]+)(?:KG)?<W', body)
+            if tail and _kg(tail.group(1)) != tiers[-1][1]:
+                return None, ['Mốc tính kg tiếp theo khác mốc cuối']
             found[blocks[i]] = {'tiers': tiers, 'inc': int(b.group(1))}
     if 'TOANQUOC' in found:
         for k in ('NOITINH', 'NOIMIEN', 'CANMIEN', 'LIENMIEN'):
