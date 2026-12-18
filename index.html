@@ -736,7 +736,7 @@ function engine(){
     if (typeof loadPyodide !== "function") throw new Error("không tải được pyodide.js");
     const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/"});
     await py.loadPackage(["lxml","Pillow"]);
-    const res = await fetch("bundle.json?v=181226a"); const b64 = (await res.json()).b64;
+    const res = await fetch("bundle.json?v=181226b"); const b64 = (await res.json()).b64;
     const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     py.unpackArchive(bin.buffer, "zip", {extractDir: "/app"});
     /* tên file tiếng Việt trong zip có thể bị đọc sai mã (cp437) -> đổi lại cho đúng */
@@ -1324,10 +1324,13 @@ function plHan(){
   return {doc: true, lech: false, hieu_luc: hl, hetTu, ngayCuoi, han: ngayCuoi,
           het: todayISO() >= isoNgay(hetTu)};
 }
+/* hộ kinh doanh không cần CCCD người ký ở phụ lục (OWNER 18/12) */
+function plLaHKD(){ const c = (PL && PL.hien_tai) || {}, t = String(c.T || c.U || "") + " " + String((PL && PL.hd_no) || "");
+  return !!PL && !PL.canhan && /h[ộo]\s*kinh\s*doanh/i.test(t.normalize("NFC")); }
 function veThongTin(){
   const r = PL, c = r.hien_tai || {}, box = $("pl_info");
   const hh = plHan(), het = hh.het;
-  $("w_plhethan").hidden = false;
+  $("w_plhethan").hidden = plLaHKD();
   const ch = doiChon(), pab = ch.some(k => ["sdt","email","diachi","bank","ds"].includes(k));
   $("pl_oacu").hidden = !pab;
   if (pab) $("pl_oacu").innerHTML = "Phụ lục A / B không xin lại cước phí. Khi nộp lên hệ thống OA, nhớ <b>đính kèm phiếu OA cũ đang có hiệu lực</b> của khách (thể hiện cước phí hiện tại). Phiếu OA cũ <b>không cần tải lên web này</b>, chỉ cần up lên OA.";
@@ -1544,7 +1547,8 @@ function plLocal(q){
     if (hh.lech) e.push(`Ngày ký trên hợp đồng (${vnNgay(hh.tuHD)}) khác ngày trong số hợp đồng (${vnNgay(hh.tuSo)}): kiểm tra lại với Team HĐ, web không tự chọn ngày nào (mục 3)`);
     else if (!hh.doc) e.push(`Không đọc được Ngày Hiệu Lực của hợp đồng (số HĐ "${PL.hd_no || "(trống)"}"): không làm phụ lục được. Kiểm tra lại số hợp đồng trên file tạo mã, hoặc hỏi Team HĐ (mục 3)`);
     else if (hh.het) e.push(`Hợp đồng hết hiệu lực từ ${vnNgay(hh.hetTu)} (còn hiệu lực đến hết ${vnNgay(hh.ngayCuoi)}): phải làm hợp đồng mới, không làm phụ lục (mục 3)`);
-    if (!v("pl_hethan")) e.push("Chưa nhập ngày CCCD của người ký có giá trị đến (mục 3)");
+    if (plLaHKD()){ /* hộ KD: không hỏi CCCD */ }
+    else if (!v("pl_hethan")) e.push("Chưa nhập ngày CCCD của người ký có giá trị đến (mục 3)");
     else if (/^\d{2}\/\d{2}\/\d{4}$/.test(v("pl_hethan"))){
       if (!ngayThat(v("pl_hethan"))) e.push("Ngày hết hạn CCCD không có thật trên lịch: " + v("pl_hethan"));
       else { const m = v("pl_hethan").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
