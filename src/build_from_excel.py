@@ -59,7 +59,7 @@ def money(n):
 def _kg(s):
     """Mốc kg trong bảng cước: '2' -> 2, '2.5' -> 2.5 (số nguyên giữ là int để in '2Kg')."""
     try:
-        x = float(str(s).strip('.'))
+        x = float(str(s).replace(',', '.').strip('.'))
     except ValueError:
         return None
     if x <= 0:
@@ -76,8 +76,8 @@ def parse_cuoc(text):
     found = {}
     for i in range(1, len(blocks), 2):
         body = blocks[i + 1]
-        a = re.search(r'W?<=([\d.]+)KG:?(\d+)', body)
-        mids = re.findall(r'([\d.]+)KG?-([\d.]+)KG:?(\d+)', body)
+        a = re.search(r'W?<=([\d.,]+)KG:?(\d+)', body)
+        mids = re.findall(r'([\d.,]+)KG?-([\d.,]+)KG:?(\d+)', body)
         b = re.search(r'TIEPTHEO:?\+?(\d+)', body)
         if a and b:
             tiers = [(0, _kg(a.group(1)), int(a.group(2)))] + [(_kg(x), _kg(y), int(p)) for x, y, p in mids]
@@ -124,11 +124,16 @@ def pct_text(w):
     return None
 
 
+def _skg(x):
+    """Số kg viết theo kiểu Việt Nam: 2 -> '2', 2.5 -> '2,5'."""
+    return f'{x:g}'.replace('.', ',')
+
+
 def tier_labels(shape):
     labels = []
     for lo, hi in shape:
-        labels.append(f'Dưới hoặc bằng {hi:g}Kg' if lo == 0 else f'Trên {lo:g}Kg đến {hi:g}Kg')
-    labels.append(f'Trên {shape[-1][1]:g}Kg, mỗi 1Kg tiếp theo')
+        labels.append(f'Dưới hoặc bằng {_skg(hi)}Kg' if lo == 0 else f'Trên {_skg(lo)}Kg đến {_skg(hi)}Kg')
+    labels.append(f'Trên {_skg(shape[-1][1])}Kg, mỗi 1Kg tiếp theo')
     return labels
 
 
@@ -200,7 +205,7 @@ def check(d, kind):
             if cuoc:
                 le = sorted({x for lo, hi in cuoc['_shape'] for x in (lo, hi) if x and x != int(x)})
                 if le:
-                    warn.append('Bảng giá của khách có mốc kg lẻ (' + ', '.join(f'{x:g}kg' for x in le)
+                    warn.append('Bảng giá của khách có mốc kg lẻ (' + ', '.join(_skg(x) + 'kg' for x in le)
                                 + '). Web giữ nguyên y như hồ sơ cũ, không tự làm tròn. '
                                   'Hồ sơ mới chỉ nhận mốc kg nguyên.')
             if not cuoc:

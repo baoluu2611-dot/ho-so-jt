@@ -255,6 +255,19 @@ def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=
                       f'ký tay: {f} thiếu tên người ký J&T')
 
 
+def ca_gia_cu(bfe, ten, au, cho_moc, cho_gia, cho_inc):
+    """Web phải đọc được bảng giá do các phiên bản file tạo mã CŨ ghi ra."""
+    global so_ca; so_ca += 1
+    got, ghi = bfe.parse_cuoc(au)
+    if not check(ten, bool(got), f'không đọc được bảng giá bản cũ (ghi chú: {ghi})'):
+        return
+    v = got['Nội tỉnh']
+    moc = tuple(hi for _, hi, _ in v['tiers'])
+    gia = tuple(g for _, _, g in v['tiers'])
+    check(ten, moc == cho_moc and gia == cho_gia and v['inc'] == cho_inc,
+          f'đọc ra mốc {moc} giá {gia} +{v["inc"]}, phải là mốc {cho_moc} giá {cho_gia} +{cho_inc}')
+
+
 def main():
     voi_web = 'web' in sys.argv
     tmp = tempfile.mkdtemp(prefix='jt-selftest-')
@@ -265,6 +278,25 @@ def main():
           if voi_web else '— Lượt 1: bộ tạo file trong bundle.json')
     tpl = os.path.join(app, 'tpl')
     hoan50 = '50% (năm mươi phần trăm) cước vận chuyển'
+
+    # đọc bảng giá do các phiên bản file tạo mã cũ ghi ra (dữ liệu khách đang chạy)
+    ca_gia_cu(bfe, 'File tạo mã bản cũ: "2KG-5KG" (chưa có chữ Trên)',
+              'HCM - HCM\nW<=2KG: 16.000 VND\n2KG-5KG: 22.000 VND\n5KG<W: mỗi KG tiếp theo +5.000 VND\n'
+              'HCM - TỈNH\nW<=2KG: 22.000 VND\n2KG-5KG: 28.000 VND\n5KG<W: mỗi KG tiếp theo +5.000 VND',
+              (2, 5), (16000, 22000), 5000)
+    ca_gia_cu(bfe, 'File tạo mã bản cũ: 1 mốc, ghi "2<W" (thiếu chữ KG)',
+              'HCM - HCM\nW<=2KG: 20.000 VND\n2<W: mỗi KG tiếp theo +8.000 VND\n'
+              'HCM - TỈNH\nW<=2KG: 25.000 VND\n2<W: mỗi KG tiếp theo +8.000 VND',
+              (2,), (20000,), 8000)
+    ca_gia_cu(bfe, 'Hồ sơ cũ mốc kg lẻ 2,5kg: giữ nguyên, không làm tròn',
+              'HCM - HCM\nW<=2,5KG: 18.000 VND\n2,5KG-5KG: 24.000 VND\n5KG<W: mỗi KG tiếp theo +6.000 VND\n'
+              'HCM - TỈNH\nW<=2,5KG: 24.000 VND\n2,5KG-5KG: 30.000 VND\n5KG<W: mỗi KG tiếp theo +6.000 VND',
+              (2.5, 5), (18000, 24000), 6000)
+    check('Nhãn dòng bảng cước mốc lẻ viết kiểu Việt Nam (2,5Kg)',
+          bfe.tier_labels(((0, 2.5), (2.5, 5))) == ['Dưới hoặc bằng 2,5Kg', 'Trên 2,5Kg đến 5Kg',
+                                                    'Trên 5Kg, mỗi 1Kg tiếp theo'],
+          str(bfe.tier_labels(((0, 2.5), (2.5, 5)))))
+    globals()['so_ca'] = so_ca + 1
 
     x_cn = ca_hop_dong(we, tpl, out, 'HĐ cá nhân (ký online, 1 mốc, hoàn 50%)',
                        form('canhan'), ['0912345678', hoan50, '01% (một phần trăm)'])
@@ -331,8 +363,8 @@ def main():
                    {'AU': 'HCM - HCM\nW<=2.5KG: 21000 VND\n2.5<W: mỗi KG tiếp theo +9000 VND\n'
                           'HCM - TỈNH\nW<=2.5KG: 21000 VND\n2.5<W: mỗi KG tiếp theo +9000 VND'},
                    bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
-                              ['Dưới hoặc bằng 2.5Kg', '21.000', '21.000', '21.000', '21.000'],
-                              ['Trên 2.5Kg, mỗi 1Kg tiếp theo', '9.000', '9.000', '9.000', '9.000']])
+                              ['Dưới hoặc bằng 2,5Kg', '21.000', '21.000', '21.000', '21.000'],
+                              ['Trên 2,5Kg, mỗi 1Kg tiếp theo', '9.000', '9.000', '9.000', '9.000']])
     if x_lp:
         # 1 mốc -> nhiều mốc: khách đang 2kg 16.000 + 5.000/kg, nay thêm mốc 3kg 17.000
         ca_phu_luc(pl, fm, tpl, out, 'PLC thêm 1 mốc (2kg 16.000 -> thêm mốc 3kg 17.000)', x_3kg, ['PLC'],
