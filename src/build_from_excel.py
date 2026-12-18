@@ -197,6 +197,12 @@ def check(d, kind):
                 err.append(f'Phí bảo hiểm {w}: chưa hỗ trợ — cần Team HĐ duyệt câu chữ')
         if clean(d['AU']):
             cuoc, notes = parse_cuoc(clean(d['AU']))
+            if cuoc:
+                le = sorted({x for lo, hi in cuoc['_shape'] for x in (lo, hi) if x and x != int(x)})
+                if le:
+                    warn.append('Bảng giá của khách có mốc kg lẻ (' + ', '.join(f'{x:g}kg' for x in le)
+                                + '). Web giữ nguyên y như hồ sơ cũ, không tự làm tròn. '
+                                  'Hồ sơ mới chỉ nhận mốc kg nguyên.')
             if not cuoc:
                 err.append('Không đọc được bảng cước (cột AU). Ghi theo dạng: "HCM - HCM W<=2KG: 20.000 VND / 2<W: mỗi KG tiếp theo +8.000 VND / HCM - TỈNH ..." hoặc theo 4 vùng NỘI TỈNH/NỘI MIỀN/CẬN MIỀN/LIÊN MIỀN')
             warn += notes
@@ -284,8 +290,8 @@ def fee_ops(d, kind):
         ops.append({'op': 'clone_row', 'table_anchor': 'Dưới hoặc bằng 2Kg', 'row': -1,
                     'count': len(labels) - 2})
     for r, lab in enumerate(labels, start=1):
-        if r > 2 or lab != default[r - 1]:
-            ops.append({'op': 'cell', 'table_anchor': 'Dưới hoặc bằng 2Kg', 'row': r, 'col': 0, 'value': lab})
+        # luôn gửi op cho ô nhãn: trùng mẫu thì chỉ đổi chữ sang màu đen, khác mẫu thì ghi đè
+        ops.append({'op': 'cell', 'table_anchor': 'Dưới hoặc bằng 2Kg', 'row': r, 'col': 0, 'value': lab})
     for col, z in enumerate(['Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'], start=1):
         vals = [p for _, _, p in cuoc[z]['tiers']] + [cuoc[z]['inc']]
         for r, v in enumerate(vals, start=1):

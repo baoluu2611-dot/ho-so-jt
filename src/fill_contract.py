@@ -110,6 +110,31 @@ def set_cell(tc, value):
     return [p0] + ps[1:]
 
 
+# thứ tự thẻ trong <w:rPr> theo schema (chỉ cần phần đứng trước <w:color>)
+_TRUOC_COLOR = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike',
+                'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden']
+
+
+def den(p):
+    """Chữ đã điền phải màu ĐEN theo Canva (mẫu Phụ lục C / Phiếu OA in sẵn chữ đỏ)."""
+    for r in p.iter(q('r')):
+        if not ''.join(t.text or '' for t in r.iter(q('t'))).strip():
+            continue
+        pr = r.find(q('rPr'))
+        if pr is None:
+            pr = etree.Element(q('rPr')); r.insert(0, pr)
+        for c in pr.findall(q('color')):
+            pr.remove(c)
+        c = etree.Element(q('color')); c.set(q('val'), '000000')
+        i = 0
+        for el in pr:
+            if etree.QName(el).localname in _TRUOC_COLOR:
+                i += 1
+            else:
+                break
+        pr.insert(i, c)
+
+
 def main(src, ops_path, dst, report_path):
     ops = json.load(open(ops_path, encoding='utf8'))
     zin = zipfile.ZipFile(src)
@@ -193,9 +218,13 @@ def main(src, ops_path, dst, report_path):
             tc = tbl.findall(q('tr'))[op['row']].findall(q('tc'))[op['col']]
             old = ''.join(ptext(x) for x in tc.iter(q('p')))
             if old.strip() == str(op['value']).strip():
-                continue  # giá trị giống mẫu -> không đụng tới ô này
+                # giá trị giống hệt mẫu -> không sửa chữ, chỉ đổi chữ đã điền sang màu đen (Canva)
+                for x in tc.iter(q('p')):
+                    if ptext(x).strip():
+                        touched.add(id(x)); den(x)
+                continue
             for x in set_cell(tc, str(op['value'])):
-                touched.add(id(x))
+                touched.add(id(x)); den(x)
             log.append((f'Ô bảng [{op["row"]},{op["col"]}] {old}', str(op['value'])))
         elif kind == 'choose':
             p = find_para(body, op['anchor'])
@@ -234,9 +263,10 @@ def main(src, ops_path, dst, report_path):
                 new = copy.deepcopy(base)
                 for x in new.iter(q('p')):
                     # xoá chữ nhưng CHỪA 1 khoảng trắng: giữ lại run gốc nên dòng mới
-                    # vẫn đúng font, cỡ chữ, màu chữ, căn lề như dòng đã có trong mẫu
+                    # vẫn đúng font, cỡ chữ, căn lề như dòng đã có trong mẫu
                     if ptext(x):
                         replace_span(x, 0, len(chars(x)), ' ')
+                    den(x)
                     inserted.add(id(x)); keep_alive.append(x)
                 base.addprevious(new)
             sau = tbl.findall(q('tr'))

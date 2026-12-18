@@ -8,7 +8,7 @@ Quy luật (theo file Team HĐ làm thật):
 - Làm phụ lục cùng loại lần 2, 3... -> PLA.1, PLA.2...
 - Văn bản PLA in ĐỦ thông tin khách sau khi đổi (không chỉ phần đổi).
 """
-import copy, datetime as dt, json, os, re, shutil
+import calendar, copy, datetime as dt, json, os, re, shutil
 import openpyxl
 from openpyxl.utils import column_index_from_string as ci, get_column_letter as L
 import build_from_excel as bfe, add_row, make_image_doc, form_map
@@ -102,6 +102,13 @@ def _to_date(s):
     return dt.datetime.strptime(s, '%d/%m/%Y')
 
 
+def _cong_thang(d, n=12):
+    """Cộng n tháng theo lịch. 29/02/2024 + 12 tháng -> 28/02/2025 (tháng đích không có ngày 29)."""
+    t = d.month - 1 + n
+    y, m = d.year + t // 12, t % 12 + 1
+    return dt.date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
 def ghep_dong(src, sheet, dong_mau, rows, dst):
     """Ghi thêm các dòng phụ lục vào cuối sheet của file tạo mã cũ (giữ nguyên mọi dòng, ảnh cũ)."""
     wb = openpyxl.load_workbook(src)
@@ -148,8 +155,13 @@ def chay_pl(req_json, images_json, old_path, tpl_dir, out_dir, today=None):
     if not ngay_hd:
         err.append(f'Không đọc được ngày hiệu lực hợp đồng từ số HĐ "{hd_no or "(trống)"}" — không làm phụ lục được. '
                    f'Số hợp đồng phải bắt đầu bằng ngày ký dạng ddmmyy (vd 170926/HDCPN - ...)')
-    elif _to_date(ngay).date() > ngay_hd + dt.timedelta(days=364):
-        err.append(f'Hợp đồng ký ngày {ngay_hd:%d/%m/%Y} đã hết hạn (quá 1 năm) — phải làm hợp đồng mới, không làm phụ lục')
+    else:
+        # mẫu HĐ: "duy trì hiệu lực trong vòng 12 (mười hai) tháng" kể từ Ngày Hiệu Lực.
+        # Ngày cuối cùng còn hiệu lực VẪN làm được phụ lục; từ ngày hết hiệu lực mới chặn.
+        het = _cong_thang(ngay_hd, 12)
+        if _to_date(ngay).date() >= het:
+            err.append(f'Hợp đồng có hiệu lực từ {ngay_hd:%d/%m/%Y}, hết hiệu lực từ {het:%d/%m/%Y} '
+                       f'(12 tháng) — phải làm hợp đồng mới, không làm phụ lục')
     loai_doi = [k for k in ('PLA', 'PLB', 'PLC') if k in q.get('loai_doi', [])]
     if not loai_doi:
         err.append('Chưa chọn cần đổi gì (thông tin / lịch đối soát / giá phí)')
@@ -403,4 +415,5 @@ def doc_word(path):
     cur.setdefault('AV', 'KHÔNG')
     d = _ngay_tu_so_hd(hd_no)
     return json.dumps({'ok': True, 'nguon': 'docx', 'hd_no': hd_no, 'ngay_hd': ngay or (d.strftime('%d/%m/%Y') if d else ''),
+                       'ngay_tren_hd': ngay,   # Ngày Hiệu Lực đọc từ chính chữ trên hợp đồng (nguồn đáng tin nhất)
                        'canhan': canhan, 'ma_kh': '', 'da_co': [], 'hien_tai': cur}, ensure_ascii=False)

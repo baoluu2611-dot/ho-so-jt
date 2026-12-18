@@ -15,6 +15,12 @@ W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 GIA_1MOC = {'moc': '2', 'hcm': '20000', 'tinh': '25000', 'tiep_theo': '8000'}
 GIA_2MOC = {'moc': '2', 'hcm': '16000', 'tinh': '16000', 'moc2': '5',
             'hcm2': '25000', 'tinh2': '25000', 'tiep_theo': '5000'}
+# 4 ca giá thực tế OWNER đưa (dữ liệu kiểm thử, KHÔNG phải chính sách giá mặc định)
+GIA_TH2 = {'moc': '2', 'hcm': '16000', 'tinh': '16000', 'tiep_theo': '5000',
+           'bac': [{'den': '3', 'hcm': '17000', 'tinh': '17000'}]}
+GIA_TH3 = {'moc': '2', 'hcm': '16000', 'tinh': '16000', 'tiep_theo': '5000',
+           'bac': [{'den': '5', 'hcm': '25000', 'tinh': '25000'}]}
+GIA_TH4 = {'moc': '3', 'hcm': '18000', 'tinh': '18000', 'tiep_theo': '6000'}
 loi, so_ca = [], 0
 
 
@@ -76,6 +82,22 @@ def bang_cuoc(path):
                          for tc in tr.findall(W + 'tc')])
         return rows
     return []
+
+
+def mau_bang_cuoc(path):
+    """Các màu chữ xuất hiện trong bảng cước (đã điền). Canva yêu cầu chữ ĐEN."""
+    r = etree.fromstring(zipfile.ZipFile(path).read('word/document.xml'))
+    out = set()
+    for t in r.iter(W + 'tbl'):
+        if 'Khối lượng' not in ''.join(x.text or '' for x in t.iter(W + 't')):
+            continue
+        for run in t.iter(W + 'r'):
+            if not ''.join(x.text or '' for x in run.iter(W + 't')).strip():
+                continue
+            c = run.find(W + 'rPr/' + W + 'color')
+            out.add((c.get(W + 'val') if c is not None else 'none').upper())
+        break
+    return out
 
 
 def toan_van(path):
@@ -147,8 +169,47 @@ def ca_hop_dong(we, tpl, out, ten, f, cho_doi):
     return os.path.join(thu_muc, [x for x in ds if x.endswith('.xlsx')][0])
 
 
+def ca_han_hd(pl, tpl, out, ten, xlsx, so_hd, ngay, con_han):
+    """Hạn hợp đồng: 12 tháng kể từ Ngày Hiệu Lực. Ngày CUỐI còn hiệu lực vẫn làm được phụ lục."""
+    global so_ca; so_ca += 1
+    import openpyxl
+    thu_muc = os.path.join(out, re.sub(r'\W+', '_', ten))
+    os.makedirs(thu_muc, exist_ok=True)
+    moi_xlsx = os.path.join(thu_muc, 'file_tao_ma.xlsx')
+    shutil.copy(xlsx, moi_xlsx)
+    wb = openpyxl.load_workbook(moi_xlsx); ws = wb['MẪU HĐ']
+    ws['S2'] = so_hd
+    wb.save(moi_xlsx)
+    cu = json.loads(pl.doc_file_cu(moi_xlsx))
+    if not check(ten, cu.get('ok'), f'không đọc được file tạo mã: {cu.get("error")}'):
+        return
+    q = {'sale': {'ten': 'Nguyen Van A', 'msnv': '12345', 'khu': '3', 'sdt': '0900000000'},
+         'ma_kh': '028LC33021', 'ngay': ngay, 'loai_doi': ['PLA'], 'ky': 'online',
+         'hien_tai': cu['hien_tai'], 'hd_no': cu['hd_no'], 'da_co': [], 'sheet': cu['sheet'],
+         'dong_hd': cu['dong_hd'], 'moi': {'AI': '0987654321'}}
+    with contextlib.redirect_stdout(io.StringIO()):
+        r = json.loads(pl.chay_pl(json.dumps(q), json.dumps({}), moi_xlsx,
+                                  tpl, os.path.join(thu_muc, 'ra'), '2026-12-17'))
+    het = any('hết hiệu lực' in x for x in (r.get('errors') or []))
+    if con_han:
+        check(ten, not het, f'ngày {ngay} vẫn còn hiệu lực nhưng bị chặn: {r.get("errors")}')
+    else:
+        check(ten, het, f'ngày {ngay} đã hết hiệu lực nhưng vẫn cho làm phụ lục: {r.get("errors")}')
+
+
+def ca_hd_loi(we, tpl, out, ten, f, cho_loi):
+    """Hồ sơ sai thì phải báo lỗi rõ, không được tạo file."""
+    global so_ca; so_ca += 1
+    thu_muc = os.path.join(out, re.sub(r'\W+', '_', ten))
+    with contextlib.redirect_stdout(io.StringIO()):
+        r = json.loads(we.chay(json.dumps(f), json.dumps({}), tpl, thu_muc, '2026-12-17'))
+    errs = r.get('errors') or []
+    check(ten, not r.get('ok'), 'lẽ ra phải báo lỗi, nhưng vẫn tạo được hồ sơ')
+    check(ten, any(cho_loi in x for x in errs), f'phải báo lỗi "{cho_loi}", thực tế: {errs}')
+
+
 def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=None,
-               bang_mong=None, giu_nguyen=None):
+               bang_mong=None, giu_nguyen=None, da_co=None, mau_den=False, ten_file=None):
     global so_ca; so_ca += 1
     cu = json.loads(pl.doc_file_cu(xlsx))
     if not check(ten, cu.get('ok'), f'không đọc được file tạo mã: {cu.get("error")}'):
@@ -156,7 +217,7 @@ def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=
     thu_muc = os.path.join(out, re.sub(r'\W+', '_', ten))
     q = {'sale': {'ten': 'Nguyen Van A', 'msnv': '12345', 'khu': '3', 'sdt': '0900000000'},
          'ma_kh': '028LC33021', 'ngay': '17/12/2026', 'loai_doi': loai_doi, 'ky': ky,
-         'hien_tai': cu['hien_tai'], 'hd_no': cu['hd_no'], 'da_co': [], 'sheet': cu['sheet'],
+         'hien_tai': cu['hien_tai'], 'hd_no': cu['hd_no'], 'da_co': da_co or [], 'sheet': cu['sheet'],
          'dong_hd': cu['dong_hd'], 'moi': moi}
     with contextlib.redirect_stdout(io.StringIO()):
         r = json.loads(pl.chay_pl(json.dumps(q), json.dumps({}), xlsx, tpl, thu_muc, '2026-12-17'))
@@ -167,8 +228,9 @@ def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=
     if not check(ten, r.get('ok'), f'tạo phụ lục lỗi: {r.get("errors") or r.get("summary", "")[:300]}'):
         return
     for tag in loai_doi:
-        co = [x for x in os.listdir(thu_muc) if x.startswith(tag + ' -')]
-        check(ten, len(co) == 1, f'thiếu file {tag}')
+        mong = ten_file or tag
+        co = [x for x in os.listdir(thu_muc) if x.startswith(mong + ' -')]
+        check(ten, len(co) == 1, f'thiếu file {mong} (có: {sorted(os.listdir(thu_muc))})')
     if 'PLC' in loai_doi:
         plc = [x for x in os.listdir(thu_muc) if x.startswith('PLC -')]
         if plc:
@@ -179,6 +241,9 @@ def ca_phu_luc(pl, fm, tpl, out, ten, xlsx, loai_doi, moi, ky='online', cho_loi=
             for mong in (giu_nguyen or []):
                 check(ten, mong in toan_van(os.path.join(thu_muc, plc[0])),
                       f'PLC mất nội dung cố định: {mong}')
+            if mau_den:
+                m = mau_bang_cuoc(os.path.join(thu_muc, plc[0]))
+                check(ten, 'FF0000' not in m, f'bảng cước PLC còn chữ đỏ (Canva yêu cầu chữ đen): {sorted(m)}')
     else:
         check(ten, not [x for x in os.listdir(thu_muc) if x.startswith('PHIEU OA')],
               'PLA/PLB không kèm Phiếu OA (lấy phiếu OA cũ trên hệ thống)')
@@ -213,6 +278,28 @@ def main():
     ca_hop_dong(we, tpl, out, 'HĐ cá nhân (sale gõ tắt tên ngân hàng + chi nhánh HCM)',
                 form('canhan', bank={'ngan_hang': 'NH TMCP Tien Phong CN HCM'}),
                 ['Ngân hàng: TMCP Tien Phong - Chi nhánh Hồ Chí Minh'])
+    # 4 ca giá OWNER đưa
+    ca_hop_dong(we, tpl, out, 'HĐ 2 mốc: 2kg 16.000 / trên 2-3kg 17.000 / +5.000',
+                form('congty', gia=GIA_TH2),
+                ['Dưới hoặc bằng 2Kg', 'Trên 2Kg đến 3Kg', 'Trên 3Kg, mỗi 1Kg tiếp theo', '17.000'])
+    x_lp = ca_hop_dong(we, tpl, out, 'HĐ 2 mốc kiểu Long Phượng: 2kg 16.000 / trên 2-5kg 25.000 / +5.000',
+                       form('congty', gia=GIA_TH3),
+                       ['Trên 2Kg đến 5Kg', '25.000', 'Trên 5Kg, mỗi 1Kg tiếp theo'])
+    x_3kg = ca_hop_dong(we, tpl, out, 'HĐ 1 mốc khác: đến 3kg 18.000 / +6.000',
+                        form('congty', gia=GIA_TH4),
+                        ['Dưới hoặc bằng 3Kg', '18.000', 'Trên 3Kg, mỗi 1Kg tiếp theo', '6.000'])
+    # mốc kg lẻ: hồ sơ MỚI không nhận
+    ca_hd_loi(we, tpl, out, 'HĐ mốc 2,5kg (hồ sơ mới phải bị chặn)',
+              form('congty', gia={'moc': '2,5', 'hcm': '16000', 'tinh': '16000', 'tiep_theo': '5000'}),
+              'phải là số kg nguyên dương')
+    ca_hd_loi(we, tpl, out, 'HĐ thêm mốc nhưng thiếu giá (phải bị chặn)',
+              form('congty', gia={'moc': '2', 'hcm': '16000', 'tinh': '16000', 'tiep_theo': '5000',
+                                  'bac': [{'den': '5', 'hcm': '', 'tinh': '25000'}]}),
+              'thiếu giá HCM - HCM')
+    ca_hd_loi(we, tpl, out, 'HĐ mốc sau nhỏ hơn mốc trước (phải bị chặn)',
+              form('congty', gia={'moc': '5', 'hcm': '16000', 'tinh': '16000', 'tiep_theo': '5000',
+                                  'bac': [{'den': '2', 'hcm': '25000', 'tinh': '25000'}]}),
+              'phải lớn hơn mốc trước')
 
     if x_cn:
         ca_phu_luc(pl, fm, tpl, out, 'PLA cá nhân (đổi SĐT, email)', x_cn, ['PLA'],
@@ -246,9 +333,84 @@ def main():
                    bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
                               ['Dưới hoặc bằng 2.5Kg', '21.000', '21.000', '21.000', '21.000'],
                               ['Trên 2.5Kg, mỗi 1Kg tiếp theo', '9.000', '9.000', '9.000', '9.000']])
+    if x_lp:
+        # 1 mốc -> nhiều mốc: khách đang 2kg 16.000 + 5.000/kg, nay thêm mốc 3kg 17.000
+        ca_phu_luc(pl, fm, tpl, out, 'PLC thêm 1 mốc (2kg 16.000 -> thêm mốc 3kg 17.000)', x_3kg, ['PLC'],
+                   {'AU': 'HCM - HCM\nW<=3KG: 18000 VND\nTrên 3KG-5KG: 22000 VND\n'
+                          '5KG<W: mỗi KG tiếp theo +6000 VND\nHCM - TỈNH\nW<=3KG: 18000 VND\n'
+                          'Trên 3KG-5KG: 22000 VND\n5KG<W: mỗi KG tiếp theo +6000 VND'},
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 3Kg', '18.000', '18.000', '18.000', '18.000'],
+                              ['Trên 3Kg đến 5Kg', '22.000', '22.000', '22.000', '22.000'],
+                              ['Trên 5Kg, mỗi 1Kg tiếp theo', '6.000', '6.000', '6.000', '6.000']],
+                   mau_den=True)
+        # nhiều mốc -> 1 mốc
+        ca_phu_luc(pl, fm, tpl, out, 'PLC bỏ bớt mốc (2 mốc -> 1 mốc)', x_lp, ['PLC'],
+                   {'AU': 'HCM - HCM\nW<=2KG: 16000 VND\n2<W: mỗi KG tiếp theo +5000 VND\n'
+                          'HCM - TỈNH\nW<=2KG: 16000 VND\n2<W: mỗi KG tiếp theo +5000 VND'},
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 2Kg', '16.000', '16.000', '16.000', '16.000'],
+                              ['Trên 2Kg, mỗi 1Kg tiếp theo', '5.000', '5.000', '5.000', '5.000']],
+                   mau_den=True)
+        # chỉ đổi giá mốc giữa
+        ca_phu_luc(pl, fm, tpl, out, 'PLC chỉ đổi giá mốc giữa (25.000 -> 26.000)', x_lp, ['PLC'],
+                   {'AU': 'HCM - HCM\nW<=2KG: 16000 VND\nTrên 2KG-5KG: 26000 VND\n'
+                          '5KG<W: mỗi KG tiếp theo +5000 VND\nHCM - TỈNH\nW<=2KG: 16000 VND\n'
+                          'Trên 2KG-5KG: 26000 VND\n5KG<W: mỗi KG tiếp theo +5000 VND'},
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 2Kg', '16.000', '16.000', '16.000', '16.000'],
+                              ['Trên 2Kg đến 5Kg', '26.000', '26.000', '26.000', '26.000'],
+                              ['Trên 5Kg, mỗi 1Kg tiếp theo', '5.000', '5.000', '5.000', '5.000']])
+        # chỉ đổi giá mỗi kg tiếp theo
+        ca_phu_luc(pl, fm, tpl, out, 'PLC chỉ đổi giá mỗi kg tiếp theo (5.000 -> 6.000)', x_lp, ['PLC'],
+                   {'AU': 'HCM - HCM\nW<=2KG: 16000 VND\nTrên 2KG-5KG: 25000 VND\n'
+                          '5KG<W: mỗi KG tiếp theo +6000 VND\nHCM - TỈNH\nW<=2KG: 16000 VND\n'
+                          'Trên 2KG-5KG: 25000 VND\n5KG<W: mỗi KG tiếp theo +6000 VND'},
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 2Kg', '16.000', '16.000', '16.000', '16.000'],
+                              ['Trên 2Kg đến 5Kg', '25.000', '25.000', '25.000', '25.000'],
+                              ['Trên 5Kg, mỗi 1Kg tiếp theo', '6.000', '6.000', '6.000', '6.000']])
+        # chỉ đổi 1 tuyến (HCM -> HCM), tuyến tỉnh giữ nguyên
+        ca_phu_luc(pl, fm, tpl, out, 'PLC chỉ đổi 1 tuyến (HCM → HCM 16.000 -> 17.000)', x_lp, ['PLC'],
+                   {'AU': 'HCM - HCM\nW<=2KG: 17000 VND\nTrên 2KG-5KG: 25000 VND\n'
+                          '5KG<W: mỗi KG tiếp theo +5000 VND\nHCM - TỈNH\nW<=2KG: 16000 VND\n'
+                          'Trên 2KG-5KG: 25000 VND\n5KG<W: mỗi KG tiếp theo +5000 VND'},
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 2Kg', '17.000', '16.000', '16.000', '16.000'],
+                              ['Trên 2Kg đến 5Kg', '25.000', '25.000', '25.000', '25.000'],
+                              ['Trên 5Kg, mỗi 1Kg tiếp theo', '5.000', '5.000', '5.000', '5.000']])
+        # chỉ đổi phí: bảng cước phải giữ y nguyên cả 2 mốc
+        ca_phu_luc(pl, fm, tpl, out, 'PLC chỉ đổi phí chuyển hoàn (bảng giá giữ nguyên)', x_lp, ['PLC'],
+                   {'AY': 'Miễn phí chuyển hoàn'},
+                   bang_mong=[['Khối lượng', 'Nội tỉnh', 'Nội miền', 'Cận miền', 'Liên miền'],
+                              ['Dưới hoặc bằng 2Kg', '16.000', '16.000', '16.000', '16.000'],
+                              ['Trên 2Kg đến 5Kg', '25.000', '25.000', '25.000', '25.000'],
+                              ['Trên 5Kg, mỗi 1Kg tiếp theo', '5.000', '5.000', '5.000', '5.000']])
+
+    if x_ct:
+        # hạn hợp đồng: 12 tháng, ngày cuối còn hiệu lực vẫn làm được phụ lục
+        H = 'HDCPN - Cong ty TNHH Mau - CN hcm - hcm'
+        ca_han_hd(pl, tpl, out, 'Hạn HĐ: ngày cuối còn hiệu lực (16/12/2027)', x_ct,
+                  '171226/' + H, '16/12/2027', True)
+        ca_han_hd(pl, tpl, out, 'Hạn HĐ: đúng ngày hết hiệu lực (17/12/2027) phải chặn', x_ct,
+                  '171226/' + H, '17/12/2027', False)
+        ca_han_hd(pl, tpl, out, 'Hạn HĐ năm nhuận 29/02/2024: 27/02/2025 còn hiệu lực', x_ct,
+                  '290224/' + H, '27/02/2025', True)
+        ca_han_hd(pl, tpl, out, 'Hạn HĐ năm nhuận 29/02/2024: 28/02/2025 hết hiệu lực', x_ct,
+                  '290224/' + H, '28/02/2025', False)
+        ca_han_hd(pl, tpl, out, 'Hạn HĐ chuyển năm 31/12/2026: 30/12/2027 còn hiệu lực', x_ct,
+                  '311226/' + H, '30/12/2027', True)
+        ca_han_hd(pl, tpl, out, 'Hạn HĐ chuyển năm 31/12/2026: 31/12/2027 hết hiệu lực', x_ct,
+                  '311226/' + H, '31/12/2027', False)
+
     if x_hkd:
         ca_phu_luc(pl, fm, tpl, out, 'PLA hộ kinh doanh (đổi tài khoản ngân hàng)', x_hkd, ['PLA'],
                    {'AJ': 'HO KINH DOANH MAU', 'AK': '999888777', 'AL': 'Techcombank - Chi nhánh Hồ Chí Minh'})
+        # phụ lục nối tiếp: đã có PLA -> lần sau phải ra PLA.1, rồi PLA.2
+        ca_phu_luc(pl, fm, tpl, out, 'PLA.1 (đã có PLA trước đó)', x_hkd, ['PLA'],
+                   {'AI': '0911111111'}, da_co=['PLA'], ten_file='PLA.1')
+        ca_phu_luc(pl, fm, tpl, out, 'PLA.2 (đã có PLA, PLA.1)', x_hkd, ['PLA'],
+                   {'AI': '0922222222'}, da_co=['PLA', 'PLA.1'], ten_file='PLA.2')
 
     print(f'  {len(loi)} lỗi' if loi else f'  {so_ca} ca: đạt hết')
     for x in loi:

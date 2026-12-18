@@ -35,13 +35,25 @@ def kg(v):
     return int(x) if x == int(x) else x
 
 
-def gia_block(name, moc, g1, moc2, g2, inc):
+def gia_block(name, moc, g1, bac, inc):
+    """bac: [(den, gia), ...] các mốc sau mốc đầu, đã sắp tăng dần. [] = chỉ 1 mốc."""
     lines = [name, f'W<={moc}KG: {g1} VND']
-    if moc2 and g2:
-        lines += [f'Trên {moc}KG-{moc2}KG: {g2} VND', f'{moc2}KG<W: mỗi KG tiếp theo +{inc} VND']
-    else:
-        lines.append(f'{moc}<W: mỗi KG tiếp theo +{inc} VND')
+    truoc = moc
+    for den, gia in bac:
+        lines.append(f'Trên {truoc}KG-{den}KG: {gia} VND')
+        truoc = den
+    lines.append(f'{truoc}KG<W: mỗi KG tiếp theo +{inc} VND' if bac
+                 else f'{moc}<W: mỗi KG tiếp theo +{inc} VND')
     return lines
+
+
+def kg_nguyen(v):
+    """Mốc khối lượng cho hồ sơ MỚI: chỉ nhận số nguyên dương (2, 3, 5). 2,5 -> None."""
+    s = str(v if v is not None else '').strip()
+    if not re.fullmatch(r'\d+', s):
+        return None
+    n = int(s)
+    return n if n > 0 else None
 
 
 def build(f, today=None):
@@ -113,28 +125,38 @@ def build(f, today=None):
     c['AS'] = 'EXPRESS'
     c['AT'] = 'ET'
     p = f.get('gia', {})
-    moc = kg(p.get('moc')) or 2
-    if t(p.get('moc')) and kg(p.get('moc')) is None:
-        err.append(f'Mốc kg đầu "{t(p.get("moc"))}" không phải số kg hợp lệ')
+    moc = kg_nguyen(p.get('moc'))
+    if moc is None:
+        err.append(f'Mốc kg đầu "{t(p.get("moc")) or "(trống)"}" phải là số kg nguyên dương '
+                   f'(2, 3, 5...). Không nhận kg lẻ như 2,5')
+        moc = 2
     inc = num(p.get('tiep_theo')) or 5000
     g_hcm, g_tinh = num(p.get('hcm')), num(p.get('tinh'))
-    moc2 = kg(p.get('moc2'))
-    if t(p.get('moc2')) and moc2 is None:
-        err.append(f'Mốc kg bậc 2 "{t(p.get("moc2"))}" không phải số kg hợp lệ')
-    if moc2 is not None and moc2 <= moc:
-        err.append(f'Mốc kg bậc 2 ({moc2}kg) phải lớn hơn mốc kg đầu ({moc}kg)')
-        moc2 = None
-    if moc2 and not num(p.get('hcm2')):
-        err.append('Có bậc giá thứ 2 nhưng thiếu giá HCM - HCM của bậc 2')
-    if moc2 and not num(p.get('tinh2')):
-        err.append('Có bậc giá thứ 2 nhưng thiếu giá HCM - TỈNH của bậc 2')
-    if not moc2 and (num(p.get('hcm2')) or num(p.get('tinh2'))):
-        err.append('Có giá bậc 2 nhưng chưa nhập mốc kg bậc 2')
+    bac_in = list(p.get('bac') or [])
+    if not bac_in and t(p.get('moc2')):   # dạng cũ: 1 mốc thêm
+        bac_in = [{'den': p.get('moc2'), 'hcm': p.get('hcm2'), 'tinh': p.get('tinh2')}]
+    bac_hcm, bac_tinh, truoc = [], [], moc
+    for i, b in enumerate(bac_in, start=2):
+        den = kg_nguyen(b.get('den'))
+        if den is None:
+            err.append(f'Mốc giá {i}: "{t(b.get("den")) or "(trống)"}" phải là số kg nguyên dương')
+            continue
+        if den <= truoc:
+            err.append(f'Mốc giá {i} ({den}kg) phải lớn hơn mốc trước ({truoc}kg)')
+            continue
+        gh, gt = num(b.get('hcm')), num(b.get('tinh'))
+        if not gh:
+            err.append(f'Mốc giá {i} ({den}kg): thiếu giá HCM - HCM')
+        if not gt:
+            err.append(f'Mốc giá {i} ({den}kg): thiếu giá HCM - TỈNH')
+        if not gh or not gt:
+            continue
+        bac_hcm.append((den, gh)); bac_tinh.append((den, gt)); truoc = den
     if not g_hcm or not g_tinh:
         err.append('Thiếu giá HCM - HCM hoặc HCM - TỈNH')
-    else:
-        c['AU'] = '\n'.join(gia_block('HCM - HCM', moc, g_hcm, moc2, num(p.get('hcm2')), inc)
-                            + gia_block('HCM - TỈNH', moc, g_tinh, moc2, num(p.get('tinh2')), inc))
+    elif not err:
+        c['AU'] = '\n'.join(gia_block('HCM - HCM', moc, g_hcm, bac_hcm, inc)
+                            + gia_block('HCM - TỈNH', moc, g_tinh, bac_tinh, inc))
     c['AV'] = 'KHÔNG'
     try:
         c['AW'] = round(float(str(f.get('khai_gia', '1')).replace(',', '.').replace('%', '')) / 100, 6)

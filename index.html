@@ -214,17 +214,16 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
   <section class="card">
     <h2><span class="n">7</span>Giá và phí</h2>
     <div class="grid">
-      <label><b>Mốc kg đầu</b><input id="p_moc" inputmode="numeric" value="2"></label>
+      <label><b>Đến bao nhiêu kg (mốc đầu)</b><input id="p_moc" inputmode="numeric" value="2"></label>
       <label><b>Giá HCM → HCM</b><input id="p_hcm" inputmode="numeric" placeholder="16000"></label>
       <label><b>Giá HCM → tỉnh</b><input id="p_tinh" inputmode="numeric" placeholder="22000"></label>
+    </div>
+    <div id="p_bacs" style="display:grid;gap:10px;margin-top:10px"></div>
+    <div class="row" style="margin:8px 0"><button type="button" class="btn sm" id="p_addbac">+ Thêm mốc giá</button><span class="hint">Đa số khách chỉ có 1 mốc. Chỉ thêm khi khách có nhiều mốc kg (vd đến 2kg 16.000đ, trên 2–5kg 25.000đ).</span></div>
+    <div class="grid">
       <label><b>Mỗi kg tiếp theo</b><input id="p_inc" inputmode="numeric" value="5000"></label>
     </div>
-    <label class="row" style="color:var(--ink)"><input type="checkbox" id="p_bac2" style="width:auto"> Có bậc giá thứ 2 (vd 2–5kg)</label>
-    <div class="grid" id="w_bac2" hidden>
-      <label><b>Đến mốc kg</b><input id="p_moc2" inputmode="numeric" placeholder="5"></label>
-      <label><b>Giá HCM → HCM bậc 2</b><input id="p_hcm2" inputmode="numeric"></label>
-      <label><b>Giá HCM → tỉnh bậc 2</b><input id="p_tinh2" inputmode="numeric"></label>
-    </div>
+    <div style="margin-top:8px">Bảng giá web sẽ ghi vào hồ sơ:<pre class="prev" id="p_xem"></pre></div>
     <div class="grid">
       <label><b>Phí khai giá (%)</b><input id="p_khaigia" inputmode="decimal" value="1"></label>
       <label><b>Phí chuyển hoàn</b><select id="p_hoan"><option value="mien">Miễn phí</option><option value="50">50% cước</option></select></label>
@@ -321,7 +320,20 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
     <div class="hint">Nhập tay cả 2 cột. Cột "Đang dùng": xem trên hợp đồng / phụ lục gần nhất của khách. Cột "Đổi sang": thông tin mới. Web đối chiếu cột "Đang dùng" với file tạo mã.</div>
     <div id="pl_trong" class="note">Chưa chọn mục cần đổi ở mục 2.</div>
     <div class="tablewrap"><table id="pl_bang" hidden><thead><tr><th>Mục</th><th>Đang dùng (cũ)</th><th>Đổi sang (mới)</th></tr></thead><tbody id="pl_rows"></tbody></table></div>
-    <label class="row" id="w_thembac" style="color:var(--ink);font-size:14px" hidden><input type="checkbox" id="pl_thembac" style="width:auto"> Khách có thêm một bậc giá mới (vd đang 1 bậc, nay tách 0–2kg và trên 2–5kg)</label>
+    <div id="w_plgia" hidden style="display:grid;gap:10px;margin-top:14px">
+      <div><b>Bảng giá đang áp dụng</b> — web đọc từ file tạo mã của khách<pre class="prev" id="plg_cu"></pre></div>
+      <div class="note bad" id="plg_thieu" hidden></div>
+      <div><b>Bảng giá sau điều chỉnh</b> — chỉ sửa đúng chỗ khách yêu cầu, chỗ nào không đổi thì để nguyên</div>
+      <div class="grid">
+        <label><b>Đến bao nhiêu kg (mốc đầu)</b><input id="plg_moc" inputmode="numeric"></label>
+        <label><b>Giá HCM → HCM</b><input id="plg_hcm" inputmode="numeric"></label>
+        <label><b>Giá HCM → tỉnh</b><input id="plg_tinh" inputmode="numeric"></label>
+      </div>
+      <div id="plg_bacs" style="display:grid;gap:10px"></div>
+      <div class="row"><button type="button" class="btn sm" id="plg_add">+ Thêm mốc giá</button><span class="hint">Thêm mốc khi khách tách nhiều mốc kg. Bỏ mốc thì bấm "Xóa mốc này".</span></div>
+      <div class="grid"><label><b>Mỗi kg tiếp theo</b><input id="plg_inc" inputmode="numeric"></label></div>
+      <div><b>Bảng giá sẽ ghi vào phụ lục</b><pre class="prev" id="plg_xem"></pre></div>
+    </div>
     <div id="pl_tucmp" class="note" hidden></div>
     <label class="row" id="w_xntu" style="color:var(--ink);font-size:14px" hidden><input type="checkbox" id="xn_tu" style="width:auto"> Tôi đã xem lại hợp đồng / phụ lục gốc: thông tin cũ tôi nhập là đúng.</label>
     <div class="chips" id="w_pltk" hidden><label><input type="checkbox" id="xn_pltk">Đã kiểm tra số tài khoản mới, tên ngân hàng và tên chủ tài khoản đúng từng ký tự (JMS)</label></div>
@@ -399,6 +411,8 @@ fill($("h_mathang"), MATHANG); fill($("h_doithu"), DOITHU); fill($("h_nguon"), N
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const todayISO = () => new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Ho_Chi_Minh"});
+/* mốc khối lượng chỉ nhận số nguyên dương: 2, 3, 5... (không nhận 2,5 hay 0) */
+const nguyenDuong = x => /^\d+$/.test(String(x ?? "").trim()) && Number(x) > 0;
 /* ngày dd/mm/yyyy có thật trên lịch không (31/02/2000 là không có thật) */
 function ngayThat(s){ const m = String(s || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if (!m) return false;
   const d = +m[1], mo = +m[2], y = +m[3]; if (mo < 1 || mo > 12 || d < 1 || y < 1900 || y > 2100) return false;
@@ -457,7 +471,36 @@ function veCtPhapLy(){
   if (c.length) n.innerHTML = "Tải lên ở mục 8 (ô \"Giấy ủy quyền / điều lệ công ty\"): " + c.join("; ") + ".";
 }
 ["g_giayct","g_2dd","g_uq"].forEach(id => $(id).addEventListener("change", () => { veCtPhapLy(); veXinGia(); invalidate(); }));
-$("p_bac2").onchange = () => { $("w_bac2").hidden = !$("p_bac2").checked; invalidate(); };
+/* ---------- bảng giá nhiều mốc (tab hợp đồng) ---------- */
+let BAC = [];   // các mốc thêm sau mốc đầu: [{den, hcm, tinh}]
+function veBac(){
+  $("p_bacs").innerHTML = BAC.map((b, i) => `
+    <div class="grid" style="align-items:end">
+      <label><b>Đến bao nhiêu kg (mốc ${i + 2})</b><input id="p_den${i}" inputmode="numeric" value="${esc(b.den)}" placeholder="vd ${i ? "" : "5"}"></label>
+      <label><b>Giá HCM → HCM (mốc ${i + 2})</b><input id="p_hcm${i}" inputmode="numeric" value="${esc(b.hcm)}"></label>
+      <label><b>Giá HCM → tỉnh (mốc ${i + 2})</b><input id="p_tinh${i}" inputmode="numeric" value="${esc(b.tinh)}"></label>
+      <div><button type="button" class="btn sm" data-xoabac="${i}">Xóa mốc này</button></div>
+    </div>`).join("");
+  veXemGia();
+}
+/* xem trước đúng dòng chữ sẽ ghi vào file tạo mã / hợp đồng */
+function veXemGia(){
+  const moc = v("p_moc") || "2", inc = so(v("p_inc")) || 5000;
+  const bac = BAC.filter(b => String(b.den || "").trim()).map(b => ({den: String(b.den).trim(), hcm: so(b.hcm) || "", tinh: so(b.tinh) || ""}));
+  $("p_xem").textContent = viecGia(moc, so(v("p_hcm")) || "", so(v("p_tinh")) || "", inc, bac);
+}
+$("p_addbac").onclick = () => { BAC.push({den: "", hcm: "", tinh: ""}); veBac(); veXinGia(); invalidate(); };
+$("p_bacs").addEventListener("click", e => {
+  const i = e.target.getAttribute && e.target.getAttribute("data-xoabac");
+  if (i === null || i === undefined) return;
+  BAC.splice(+i, 1); veBac(); veXinGia(); invalidate();
+});
+$("p_bacs").addEventListener("input", e => {
+  const m = String(e.target.id || "").match(/^p_(den|hcm|tinh)(\d+)$/);
+  if (!m || !BAC[+m[2]]) return;
+  BAC[+m[2]][m[1]] = e.target.value; veXemGia(); veXinGia(); invalidate();
+});
+["p_moc","p_hcm","p_tinh","p_inc"].forEach(id => $(id).addEventListener("input", veXemGia));
 
 
 IMG_ROLES.unshift(["giayto","", true]);
@@ -525,7 +568,8 @@ function readForm(){
       : {ten_to_chuc:v("g_tochuc"), nguoi_dai_dien:v("g_nguoi"), chuc_vu:v("g_chucvu"), so:(l === "hkd" && mstMoi()) || v("g_so"), ngay_cap:v("g_ngaycap"), ngay_cap2:v("g_ngaycap2"), noi_cap:v("g_noicap"), ngay_sinh:v("g_ngaysinh"), gioi_tinh:$("g_gioitinh").value, dia_chi:v("g_diachi")},
     lay_hang: {so_nha:noCity(v("l_sonha")), duong:noCity(v("l_duong")), phuong:noCity(v("l_phuong")), quan:noCity(v("l_quan"))},
     bank: {chu_tk:v("b_chu"), so_tk:v("b_so"), ngan_hang:v("b_nh")},
-    gia: {moc:v("p_moc"), hcm:v("p_hcm"), tinh:v("p_tinh"), tiep_theo:v("p_inc"), ...($("p_bac2").checked ? {moc2:v("p_moc2"), hcm2:v("p_hcm2"), tinh2:v("p_tinh2")} : {})},
+    gia: {moc:v("p_moc"), hcm:v("p_hcm"), tinh:v("p_tinh"), tiep_theo:v("p_inc"),
+          bac: BAC.map(b => ({den: String(b.den || "").trim(), hcm: String(b.hcm || "").trim(), tinh: String(b.tinh || "").trim()}))},
     phap_ly: l === "congty" ? {giay: $("g_giayct").value, hai_dai_dien: $("g_2dd").checked, uy_quyen: $("g_uq").checked} : {},
     khai_gia: v("p_khaigia"), hoan: $("p_hoan").value, cod: $("p_cod").value, giao_1_phan: $("p_g1p").value, doi_soat: $("p_ds").value,
   };
@@ -549,7 +593,7 @@ function xinGia(o){
 const soTP = s => { const x = Number(String(s || "").replace(",", ".").replace(/[^\d.]/g, "")); return String(s || "").trim() === "" || !isFinite(x) ? null : x; };
 function lyDoXinGia(){
   const cu = $("p_khach").value === "cu";
-  return xinGia({moc: soTP(v("p_moc")) || 2, nhieuMoc: $("p_bac2").checked, hcm: digits(v("p_hcm")), tinh: digits(v("p_tinh")), kg: soTP(v("p_khaigia")),
+  return xinGia({moc: soTP(v("p_moc")) || 2, nhieuMoc: BAC.length > 0, hcm: digits(v("p_hcm")), tinh: digits(v("p_tinh")), kg: soTP(v("p_khaigia")),
     cu, sl: soTP(v("p_cu_sl")), ngung: soTP(v("p_cu_ngung")) || 0, cuHcm: digits(v("p_cu_hcm")), cuTinh: digits(v("p_cu_tinh"))});
 }
 const giaThap = () => Math.min(...[digits(v("p_hcm")), digits(v("p_tinh"))].filter(Boolean));
@@ -584,7 +628,7 @@ function veXinGia(){
   n.textContent = (r.length ? "Phải xin giá TPKD vì " + r.join("; ") + ". " : "Không cần xin giá. ") + (can.length ? "Mục 8 bắt buộc (dấu *): " + can.join(", ") + "." : "Không cần ảnh xin giá, ảnh đối thủ.");
 }
 ["p_moc","p_hcm","p_tinh","p_khaigia","p_cu_hcm","p_cu_tinh","p_cu_sl","p_cu_ngung"].forEach(id => $(id).addEventListener("input", veXinGia));
-["p_bac2","p_khach"].forEach(id => $(id).addEventListener("change", () => { veXinGia(); invalidate(); }));
+$("p_khach").addEventListener("change", () => { veXinGia(); invalidate(); });
 ["no_pic","xn_anhthat","xn_doithu"].forEach(id => $(id).addEventListener("change", () => { veXinGia(); invalidate(); }));
 function localChecks(f){
   const e = [];
@@ -614,16 +658,18 @@ function localChecks(f){
   }
   if (f.loai !== "canhan" && f.ky === "online" && !$("xn_token").checked) e.push("Công ty / hộ KD ký online phải có USB Token: tick xác nhận, không có thì chọn Ký tay (mục 2)");
   if (f.loai === "canhan" && f.ky === "tay" && !v("k_lydotay")) e.push("Khách cá nhân mặc định ký online: chọn ký tay thì ghi lý do (mục 2)");
-  if ($("p_bac2").checked){   /* có bậc 2 thì phải nhập đủ mốc + giá cả 2 tuyến, mốc sau phải lớn hơn mốc trước (mục 7) */
-    const m1 = soTP2(v("p_moc")), m2 = soTP2(v("p_moc2"));
-    if (m2 === null) e.push("Đã tick có bậc giá thứ 2: nhập mốc kg của bậc 2 (vd 5) (mục 7)");
-    else if (m2 <= 0) e.push("Mốc kg bậc 2 phải lớn hơn 0 (mục 7)");
-    else if (m1 !== null && m2 <= m1) e.push(`Mốc kg bậc 2 (${m2}kg) phải lớn hơn mốc kg đầu (${m1}kg) (mục 7)`);
-    if (!digits(v("p_hcm2"))) e.push("Đã tick có bậc giá thứ 2: nhập giá HCM → HCM của bậc 2 (mục 7)");
-    if (!digits(v("p_tinh2"))) e.push("Đã tick có bậc giá thứ 2: nhập giá HCM → tỉnh của bậc 2 (mục 7)");
-  } else if (digits(v("p_hcm2")) || digits(v("p_tinh2")) || soTP2(v("p_moc2")) !== null)
-    e.push("Đã nhập giá bậc 2 nhưng chưa tick \"Có bậc giá thứ 2\": tick ô đó hoặc xóa giá bậc 2 (mục 7)");
-  if (soTP2(v("p_moc")) === null || soTP2(v("p_moc")) <= 0) e.push("Mốc kg đầu phải là số kg lớn hơn 0 (mục 7)");
+  /* mốc kg: số nguyên dương, tăng dần, không trùng; mỗi mốc thêm phải đủ giá 2 tuyến (mục 7) */
+  if (!nguyenDuong(v("p_moc"))) e.push(`Mốc kg đầu "${v("p_moc")}" phải là số kg nguyên dương (2, 3, 5...). Không nhận kg lẻ như 2,5 (mục 7)`);
+  let truoc = nguyenDuong(v("p_moc")) ? Number(v("p_moc")) : null;
+  BAC.forEach((b, i) => {
+    const n = i + 2, d = String(b.den || "").trim();
+    if (!d) e.push(`Mốc giá ${n}: chưa nhập "đến bao nhiêu kg" — nhập vào hoặc bấm Xóa mốc này (mục 7)`);
+    else if (!nguyenDuong(d)) e.push(`Mốc giá ${n}: "${d}" phải là số kg nguyên dương (mục 7)`);
+    else if (truoc !== null && Number(d) <= truoc) e.push(`Mốc giá ${n} (${d}kg) phải lớn hơn mốc trước (${truoc}kg) (mục 7)`);
+    if (!digits(b.hcm)) e.push(`Mốc giá ${n}: chưa nhập giá HCM → HCM (mục 7)`);
+    if (!digits(b.tinh)) e.push(`Mốc giá ${n}: chưa nhập giá HCM → tỉnh (mục 7)`);
+    if (d && nguyenDuong(d)) truoc = Number(d);
+  });
   if (v("s_bc") && !/^\d{3}[A-Z][A-Z0-9]{2}$/i.test(v("s_bc"))) e.push("Bưu cục báo tạo mã chỉ ghi mã bưu cục, vd 028W61 (đang ghi: " + v("s_bc") + ")");
   if (!$("xn_gt").checked) e.push("Chưa tick xác nhận đã đối chiếu thông tin với CCCD / GPKD (mục 3)");
   if (f.loai !== "canhan" && diaChiCu(v("g_diachi"))){
@@ -1031,10 +1077,74 @@ const so = s => Number(String(s ?? "").replace(/[^\d]/g, "")) || 0;
 const soTP2 = s => { const t = String(s ?? "").trim().replace(",", ".").replace("%", ""); return t === "" || isNaN(Number(t)) ? null : Number(t); };
 const nho = id => { const el = $(id); return el ? el.value : undefined; };
 
-/* số bậc giá giữa (ngoài bậc đầu) đang hiện trong bảng Từ -> Sang */
-function soBac(){
-  const cu = ((PL && docGia((PL.hien_tai || {}).AU).bac) || []).length;
-  return cu + (($("pl_thembac") && $("pl_thembac").checked) ? 1 : 0);
+/* ---------- bảng giá của phụ lục C ----------
+   PLG = bảng giá SAU điều chỉnh. Lúc mở phụ lục, web chép y nguyên bảng giá đang áp dụng
+   vào đây để Sale chỉ sửa đúng chỗ khách yêu cầu; chỗ không sửa thì kế thừa nguyên vẹn. */
+let PLG = null;
+function giaCu(){ return docGia(((PL && PL.hien_tai) || {}).AU); }
+/* chỗ nào của bảng giá cũ web không đọc được -> nêu tên, KHÔNG tự đoán, không gán mặc định */
+function giaCuThieu(){
+  const g = giaCu(), t = [];
+  if (!g.moc) t.push("mốc kg đầu");
+  if (!g.hcm) t.push("giá HCM → HCM");
+  if (!g.tinh) t.push("giá HCM → tỉnh");
+  if (!g.inc) t.push("giá mỗi kg tiếp theo");
+  (g.bac || []).forEach((b, i) => {
+    const n = i + 2;
+    if (!b.den) t.push(`mốc kg của mốc giá ${n}`);
+    if (!b.hcm) t.push(`giá HCM → HCM của mốc giá ${n}`);
+    if (!b.tinh) t.push(`giá HCM → tỉnh của mốc giá ${n}`);
+  });
+  return t;
+}
+function plgNap(){   /* chép bảng giá đang áp dụng sang bảng "sau điều chỉnh" */
+  const g = giaCu();
+  PLG = {moc: String(g.moc ?? ""), hcm: String(g.hcm ?? ""), tinh: String(g.tinh ?? ""), inc: String(g.inc ?? ""),
+         bac: (g.bac || []).map(b => ({den: String(b.den ?? ""), hcm: String(b.hcm ?? ""), tinh: String(b.tinh ?? "")}))};
+}
+function plgDoc(){   /* đọc lại từ các ô nhập */
+  if (!PLG) plgNap();
+  PLG.moc = nho("plg_moc") ?? PLG.moc; PLG.hcm = nho("plg_hcm") ?? PLG.hcm;
+  PLG.tinh = nho("plg_tinh") ?? PLG.tinh; PLG.inc = nho("plg_inc") ?? PLG.inc;
+  PLG.bac.forEach((b, i) => { ["den", "hcm", "tinh"].forEach(k => { const x = nho(`plg_${k}${i}`); if (x !== undefined) b[k] = x; }); });
+  return PLG;
+}
+function plgAU(){    /* dòng chữ bảng giá mới, đúng cách ghi của file tạo mã */
+  const b = plgDoc();
+  return viecGia(String(b.moc).trim() || "2", so(b.hcm) || "", so(b.tinh) || "", so(b.inc) || 5000,
+    b.bac.filter(x => String(x.den || "").trim()).map(x => ({den: String(x.den).trim(), hcm: so(x.hcm) || "", tinh: so(x.tinh) || ""})));
+}
+function vePLG(){
+  const on = doiChon().includes("gia");
+  $("w_plgia").hidden = !on || !PL;
+  if (!on || !PL) return;
+  if (!PLG) plgNap();
+  $("plg_cu").textContent = ((PL.hien_tai || {}).AU || "(file tạo mã không có bảng giá)");
+  const thieu = giaCuThieu();
+  $("plg_thieu").hidden = !thieu.length;
+  if (thieu.length) $("plg_thieu").innerHTML = "<b>Web không đọc được " + thieu.length + " chỗ của bảng giá cũ:</b> " + esc(thieu.join(", ")) +
+    ". Xem hợp đồng / phụ lục gần nhất rồi tự điền vào bảng bên dưới. Web không tự đoán giá.";
+  for (const [id, val] of [["plg_moc", PLG.moc], ["plg_hcm", PLG.hcm], ["plg_tinh", PLG.tinh], ["plg_inc", PLG.inc]])
+    if ($(id) && document.activeElement !== $(id)) $(id).value = val;
+  $("plg_bacs").innerHTML = PLG.bac.map((b, i) => `
+    <div class="grid" style="align-items:end">
+      <label><b>Đến bao nhiêu kg (mốc ${i + 2})</b><input id="plg_den${i}" inputmode="numeric" value="${esc(b.den)}"></label>
+      <label><b>Giá HCM → HCM (mốc ${i + 2})</b><input id="plg_hcm${i}" inputmode="numeric" value="${esc(b.hcm)}"></label>
+      <label><b>Giá HCM → tỉnh (mốc ${i + 2})</b><input id="plg_tinh${i}" inputmode="numeric" value="${esc(b.tinh)}"></label>
+      <div><button type="button" class="btn sm" data-plgxoa="${i}">Xóa mốc này</button></div>
+    </div>`).join("");
+  $("plg_xem").textContent = plgAU();
+}
+function plgNoi(){   /* gắn sự kiện 1 lần */
+  $("plg_add").onclick = () => { plgDoc(); PLG.bac.push({den: "", hcm: "", tinh: ""}); vePLG(); veAnhPL(); plInvalidate(); };
+  $("plg_bacs").addEventListener("click", e => {
+    const i = e.target.getAttribute && e.target.getAttribute("data-plgxoa");
+    if (i === null || i === undefined) return;
+    plgDoc(); PLG.bac.splice(+i, 1); vePLG(); veAnhPL(); plInvalidate();
+  });
+  const doi = () => { plgDoc(); $("plg_xem").textContent = plgAU(); veAnhPL(); plInvalidate(); };
+  ["plg_moc", "plg_hcm", "plg_tinh", "plg_inc"].forEach(id => $(id).addEventListener("input", doi));
+  $("plg_bacs").addEventListener("input", doi);
 }
 /* ---------- bước 5: bảng Từ -> Sang ---------- */
 function veBang(){
@@ -1053,27 +1163,13 @@ function veBang(){
     rows.push(["Ngân hàng + chi nhánh", o("tu_AL", "ngân hàng cũ"), o("pa_AL", "ngân hàng mới")]);
   }
   if (ch.includes("ds")) rows.push(["Lịch đối soát", sel("tu_AZ", [["", "Chọn lịch cũ"], ...DS]), sel("pb_AZ", [["", "Chọn lịch mới"], ...DS])]);
-  if (ch.includes("gia")){
-    /* Bảng giá có bao nhiêu bậc thì hiện bấy nhiêu dòng. Ô "Đổi sang" để trống = giữ nguyên như cũ,
-       nhờ vậy đổi 1 bậc không làm mất các bậc còn lại. */
-    rows.push(["Mốc kg đầu", o("tu_moc", "vd 2", "decimal"), o("pc_moc", "để trống = giữ nguyên", "decimal")]);
-    rows.push(["Giá HCM → HCM (bậc đầu)", o("tu_hcm", "giá cũ", "numeric"), o("pc_hcm", "để trống = giữ nguyên", "numeric")]);
-    rows.push(["Giá HCM → tỉnh (bậc đầu)", o("tu_tinh", "giá cũ", "numeric"), o("pc_tinh", "để trống = giữ nguyên", "numeric")]);
-    for (let i = 0; i < soBac(); i++){
-      const n = i + 2;
-      rows.push([`Mốc kg bậc ${n} (đến bao nhiêu kg)`, o(`tu_den${i}`, "vd 5", "decimal"), o(`pc_den${i}`, "để trống = giữ nguyên", "decimal")]);
-      rows.push([`Giá HCM → HCM (bậc ${n})`, o(`tu_hcm${i}`, "giá cũ", "numeric"), o(`pc_hcm${i}`, "để trống = giữ nguyên", "numeric")]);
-      rows.push([`Giá HCM → tỉnh (bậc ${n})`, o(`tu_tinh${i}`, "giá cũ", "numeric"), o(`pc_tinh${i}`, "để trống = giữ nguyên", "numeric")]);
-    }
-    rows.push(["Mỗi kg tiếp theo", o("tu_inc", "vd 5000", "numeric"), o("pc_inc", "để trống = giữ nguyên", "numeric")]);
-  }
   if (ch.includes("phi")){
     rows.push(["Phí khai giá (%)", o("tu_kg", "vd 1", "decimal"), o("pc_kg", "vd 0.5", "decimal")]);
     rows.push(["Phí chuyển hoàn", sel("tu_hoan", [["", "Chọn phí cũ"], ["mien", "Miễn phí"], ["50", "50% cước"]]), sel("pc_hoan", [["", "Giữ như cũ"], ["mien", "Miễn phí"], ["50", "50% cước"]])]);
   }
   tb.innerHTML = rows.map(([m, tu, sang]) => `<tr><td>${esc(m)}</td><td>${tu}</td><td>${sang}</td></tr>`).join("");
   $("pl_bang").hidden = !rows.length; $("pl_trong").hidden = !!rows.length;
-  $("w_thembac").hidden = !ch.includes("gia");
+  vePLG();
   $("w_pltk").hidden = !ch.includes("bank"); veNH();
   const t = plTags(); $("pl_tags").textContent = t.length ? "Sẽ làm: " + t.map(x => TEN_PL[x].replace(x, tagMoi(x))).join(" + ") + ". Nhập thông tin cũ và mới ở mục 5 bên dưới." : "";
   veAnhPL(); veTu(); plInvalidate();
@@ -1087,18 +1183,12 @@ $("pl_rows").addEventListener("change", e => { if (/^(pa|tu)_AJ$/.test(e.target.
 
 /* ---------- cột "Đang dùng": sale nhập tay -> đối chiếu với file tạo mã ---------- */
 function tuCot(){   // [mục, id ô, tên, giá trị trong file tạo mã, kiểu so sánh]
-  const c = (PL && PL.hien_tai) || {}, g = docGia(c.AU), ch = doiChon(), r = [];
+  const c = (PL && PL.hien_tai) || {}, ch = doiChon(), r = [];
   if (ch.includes("sdt")) r.push(["tu_AI", "SĐT", c.AI, "so"]);
   if (ch.includes("email")) r.push(["tu_AN", "Gmail", c.AN]);
   if (ch.includes("diachi")) r.push(["tu_AH", "Địa chỉ", c.AH]);
   if (ch.includes("bank")) r.push(["tu_AJ", "Chủ tài khoản", c.AJ], ["tu_AK", "Số tài khoản", c.AK, "so"], ["tu_AL", "Ngân hàng", c.AL]);
   if (ch.includes("ds")) r.push(["tu_AZ", "Lịch đối soát", c.AZ, "ds"]);
-  if (ch.includes("gia")){
-    r.push(["tu_moc", "Mốc kg đầu", g.moc, "tp"], ["tu_hcm", "Giá HCM → HCM (bậc đầu)", g.hcm, "so"], ["tu_tinh", "Giá HCM → tỉnh (bậc đầu)", g.tinh, "so"]);
-    (g.bac || []).forEach((b, i) => r.push([`tu_den${i}`, `Mốc kg bậc ${i + 2}`, b.den, "tp"],
-      [`tu_hcm${i}`, `Giá HCM → HCM (bậc ${i + 2})`, b.hcm, "so"], [`tu_tinh${i}`, `Giá HCM → tỉnh (bậc ${i + 2})`, b.tinh, "so"]));
-    r.push(["tu_inc", "Mỗi kg tiếp theo", g.inc, "so"]);
-  }
   if (ch.includes("phi")) r.push(["tu_kg", "Phí khai giá (%)", pctTxt(c.AW), "tp"], ["tu_hoan", "Phí chuyển hoàn", c.AY ? (/50/.test(c.AY) ? "50" : "mien") : "", "hoan"]);
   return r;
 }
@@ -1129,22 +1219,21 @@ function veTu(){
 /* ---------- giảm giá / giảm phí -> bắt hình xin giá lại + minh chứng ---------- */
 function lyDoGiam(){
   if (!PL) return [];
-  const c = PL.hien_tai || {}, ch = doiChon(), g0 = docGia(c.AU), r = [];
-  const g = {moc: g0.moc || soTP2(nho("tu_moc")), hcm: g0.hcm || so(nho("tu_hcm")), tinh: g0.tinh || so(nho("tu_tinh")), inc: g0.inc || so(nho("tu_inc"))};
-  if (ch.includes("gia")){
-    const moi = {moc: soTP2(nho("pc_moc")), hcm: so(nho("pc_hcm")), tinh: so(nho("pc_tinh")), inc: so(nho("pc_inc"))};
-    if (moi.hcm && Number(g.hcm) && moi.hcm < Number(g.hcm)) r.push("giá HCM → HCM thấp hơn giá cũ");
-    if (moi.tinh && Number(g.tinh) && moi.tinh < Number(g.tinh)) r.push("giá HCM → tỉnh thấp hơn giá cũ");
-    if (moi.inc && Number(g.inc) && moi.inc < Number(g.inc)) r.push("giá mỗi kg tiếp theo thấp hơn giá cũ");
-    if (moi.moc && Number(g.moc) && moi.moc > Number(g.moc)) r.push("mốc kg đầu tăng (khách được đi nặng hơn cùng giá)");
-    for (let i = 0; i < soBac(); i++){
-      const cu = (g0.bac || [])[i] || {}, n = i + 2;
-      const h = so(nho(`pc_hcm${i}`)), t = so(nho(`pc_tinh${i}`)), d = soTP2(nho(`pc_den${i}`));
-      if (h && Number(cu.hcm) && h < Number(cu.hcm)) r.push(`giá HCM → HCM bậc ${n} thấp hơn giá cũ`);
-      if (t && Number(cu.tinh) && t < Number(cu.tinh)) r.push(`giá HCM → tỉnh bậc ${n} thấp hơn giá cũ`);
-      if (d && Number(cu.den) && d > Number(cu.den)) r.push(`mốc kg bậc ${n} tăng (khách được đi nặng hơn cùng giá)`);
-      if (!cu.den && (h || t || d)) r.push(`thêm bậc giá ${n} cho khách`);
-    }
+  const c = PL.hien_tai || {}, ch = doiChon(), g0 = giaCu(), r = [];
+  if (ch.includes("gia") && PLG){
+    const m = plgDoc(), nho2 = (a, b) => Number(a) && Number(b) && Number(a) < Number(b);
+    if (nho2(so(m.hcm), g0.hcm)) r.push("giá HCM → HCM thấp hơn giá cũ");
+    if (nho2(so(m.tinh), g0.tinh)) r.push("giá HCM → tỉnh thấp hơn giá cũ");
+    if (nho2(so(m.inc), g0.inc)) r.push("giá mỗi kg tiếp theo thấp hơn giá cũ");
+    if (Number(m.moc) && Number(g0.moc) && Number(m.moc) > Number(g0.moc)) r.push("mốc kg đầu tăng (khách được đi nặng hơn cùng giá)");
+    m.bac.forEach((b, i) => {
+      const cu = (g0.bac || [])[i], n = i + 2;
+      if (!cu){ if (String(b.den || "").trim()) r.push(`thêm mốc giá ${n} cho khách`); return; }
+      if (nho2(so(b.hcm), cu.hcm)) r.push(`giá HCM → HCM mốc ${n} thấp hơn giá cũ`);
+      if (nho2(so(b.tinh), cu.tinh)) r.push(`giá HCM → tỉnh mốc ${n} thấp hơn giá cũ`);
+      if (Number(b.den) && Number(cu.den) && Number(b.den) > Number(cu.den)) r.push(`mốc kg của mốc giá ${n} tăng (khách được đi nặng hơn cùng giá)`);
+    });
+    if (m.bac.length < (g0.bac || []).length) r.push("bỏ bớt mốc giá so với bảng cũ");
   }
   if (ch.includes("phi")){
     const kg = soTP2(nho("pc_kg")), cu = c.AW === "" || c.AW === undefined ? soTP2(nho("tu_kg")) : Number(c.AW) * 100;
@@ -1162,25 +1251,46 @@ function veAnhPL(){
 }
 
 /* ---------- bước 3: đọc file tạo mã cũ ---------- */
-/* hạn hợp đồng đọc từ số HĐ (ddmmyy/HDCPN...). doc=false nghĩa là KHÔNG đọc được ngày hiệu lực -> chặn, không cho qua */
+/* cộng n tháng theo lịch: 29/02/2024 + 12 tháng -> 28/02/2025 */
+function congThang(o, n){
+  const t = o.m - 1 + n, y = o.y + Math.floor(t / 12), m = (t % 12) + 1;
+  return {y, m, d: Math.min(o.d, new Date(y, m, 0).getDate())};
+}
+const isoNgay = o => `${o.y}-${String(o.m).padStart(2, "0")}-${String(o.d).padStart(2, "0")}`;
+const vnNgay = o => `${String(o.d).padStart(2, "0")}/${String(o.m).padStart(2, "0")}/${o.y}`;
+const docDMY = t => { const m = String(t || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m && ngayThat(t) ? {d: +m[1], m: +m[2], y: +m[3]} : null; };
+/* Ngày Hiệu Lực và hạn hợp đồng.
+   - Ưu tiên ngày ghi trên chính hợp đồng Word ("được ký vào ngày ...").
+   - Số HĐ (ddmmyy/HDCPN...) chỉ dùng khi không đọc được ngày trên hợp đồng.
+   - Hai nguồn mâu thuẫn -> không tự chọn, báo cho Sale kiểm tra.
+   - Hạn: 12 tháng theo mẫu HĐ. Ngày cuối cùng còn hiệu lực vẫn làm được phụ lục.
+   - So sánh theo ngày giờ Việt Nam (todayISO), không dùng giờ máy. */
 function plHan(){
   const m = ((PL && PL.hd_no) || "").match(/^\s*(\d{2})(\d{2})(\d{2})\s*\//);
-  if (!m) return {doc: false, han: null, het: false};
-  const d = +m[1], mo = +m[2], y = 2000 + +m[3], t = new Date(y, mo - 1, d);
-  if (t.getDate() !== d || t.getMonth() !== mo - 1) return {doc: false, han: null, het: false};   /* vd 3102xx: ngày không có thật */
-  const han = new Date(y, mo - 1, d); han.setDate(han.getDate() + 364);
-  return {doc: true, han, het: han < new Date(todayISO())};
+  const tuSo = m ? docDMY(`${m[1]}/${m[2]}/20${m[3]}`) : null;
+  const tuHD = docDMY(plHD && plHD.data && plHD.data.ngay_tren_hd);
+  if (tuSo && tuHD && isoNgay(tuSo) !== isoNgay(tuHD))
+    return {doc: false, lech: true, tuSo, tuHD, han: null, het: false};
+  const hl = tuHD || tuSo;
+  if (!hl) return {doc: false, lech: false, han: null, het: false};
+  const hetTu = congThang(hl, 12);                   /* từ ngày này là HẾT hiệu lực */
+  const c = new Date(hetTu.y, hetTu.m - 1, hetTu.d); c.setDate(c.getDate() - 1);
+  const ngayCuoi = {y: c.getFullYear(), m: c.getMonth() + 1, d: c.getDate()};
+  return {doc: true, lech: false, hieu_luc: hl, hetTu, ngayCuoi, han: ngayCuoi,
+          het: todayISO() >= isoNgay(hetTu)};
 }
 function veThongTin(){
   const r = PL, c = r.hien_tai || {}, box = $("pl_info");
-  const hh = plHan(), han = hh.han, het = hh.het;
+  const hh = plHan(), het = hh.het;
   $("w_plhethan").hidden = false;
   const ch = doiChon(), pab = ch.some(k => ["sdt","email","diachi","bank","ds"].includes(k));
   $("pl_oacu").hidden = !pab;
   if (pab) $("pl_oacu").innerHTML = "Phụ lục A / B không xin lại cước phí. Khi nộp lên hệ thống OA, nhớ <b>đính kèm phiếu OA cũ đang có hiệu lực</b> của khách (thể hiện cước phí hiện tại). Phiếu OA cũ <b>không cần tải lên web này</b>, chỉ cần up lên OA.";
   box.hidden = false; box.className = "note " + (het || !hh.doc ? "bad" : "ok");
   box.innerHTML = `Khách: <b>${esc(r.canhan ? (c.U || c.T) : c.T)}</b> (${r.canhan ? "cá nhân" : "công ty / hộ KD"})<br>Số HĐ: <b>${esc(r.hd_no || "(không đọc được)")}</b> · Ngày ký: <b>${esc(r.ngay_hd || "?")}</b>` +
-    (han ? ` · hết hạn ${esc(han.toLocaleDateString("vi-VN"))}` + (het ? " — <b>đã hết hạn, phải làm hợp đồng mới</b>" : "") : " — <b>không đọc được ngày hiệu lực từ số hợp đồng, không làm phụ lục được</b>") +
+    (hh.doc ? ` · còn hiệu lực đến hết ${esc(vnNgay(hh.ngayCuoi))}` + (het ? " — <b>đã hết hiệu lực, phải làm hợp đồng mới</b>" : "")
+            : hh.lech ? ` — <b>ngày trên hợp đồng (${esc(vnNgay(hh.tuHD))}) khác ngày trong số hợp đồng (${esc(vnNgay(hh.tuSo))}): kiểm tra lại, web không tự chọn</b>`
+                      : " — <b>không đọc được Ngày Hiệu Lực, không làm phụ lục được</b>") +
     `<br>Phụ lục đã có: <b>${esc((r.da_co || []).join(", ") || "chưa có")}</b>` + lichSuHtml(r);
 }
 /* các phụ lục trước đã đổi gì (đọc từ file tạo mã): để sale biết thông tin mới nhất */
@@ -1196,7 +1306,7 @@ function lichSuHtml(r){
 }
 $("pl_xlsx").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  const msg = $("pl_xlsxmsg"); PL = null; plOld = null; $("pl_info").hidden = true; lamLai.clear(); plGui = null; $("pl_lamlai").hidden = true; veBang();
+  const msg = $("pl_xlsxmsg"); PL = null; PLG = null; plOld = null; $("pl_info").hidden = true; lamLai.clear(); plGui = null; $("pl_lamlai").hidden = true; veBang();
   try {
     if (!/\.xlsx$/i.test(f.name)) throw new Error("phải là file .xlsx (file tạo mã)");
     msg.textContent = "Đang đọc file tạo mã...";
@@ -1205,7 +1315,7 @@ $("pl_xlsx").onchange = async e => {
     let m; try { m = py.pyimport("pl"); } catch(_){ throw new Error("bộ tạo file trên trang chưa có phần phụ lục, báo trưởng nhóm"); }
     let r; try { r = JSON.parse(m.doc_file_cu("/in/old.xlsx")); } finally { m.destroy(); }
     if (!r.ok) throw new Error(r.error);
-    PL = r; plOld = "/in/old.xlsx"; msg.textContent = "Đã đọc: " + f.name;
+    PL = r; PLG = null; plOld = "/in/old.xlsx"; msg.textContent = "Đã đọc: " + f.name;
     veThongTin(); $("pl_main").hidden = false; $("pl_ngay").value = $("pl_ngay").value || todayISO();
     veBang(); soHD();
   } catch(err){ msg.textContent = "Không đọc được: " + (err && err.message || err); veBang(); }
@@ -1289,6 +1399,7 @@ $("pl_hd").onchange = async e => {
     } else throw new Error("chỉ nhận file Word (.docx) hoặc PDF");
   } catch(err){ plHD = null; msg.textContent = "Không nhận được: " + (err && err.message || err); }
   soHD();
+  if (PL) veThongTin();   /* hợp đồng Word cho Ngày Hiệu Lực thật -> tính lại hạn */
 };
 const plMkLa = () => { const m = v("pl_makh"); return !!m && !/^\d{3}[A-Z]{2}\d{3,}$/.test(m); };
 const plMkHien = () => { const la = plMkLa(); $("w_xnmakh").hidden = !la; if (!la) $("xn_makh").checked = false; };
@@ -1317,18 +1428,7 @@ function plReq(){
     if (ch.includes(k)) for (const col of cols) moi[col] = (nho("pa_" + col) || "").trim();
   if (ch.includes("ds")) moi.AZ = nho("pb_AZ") || "";
   if (tags.includes("PLC")){
-    const g = docGia(c.AU);
-    if (ch.includes("gia")){
-      /* ô "Đổi sang" để trống = giữ y như bảng cũ, nên đổi 1 bậc không làm mất bậc khác */
-      const moc = String(soTP2(nho("pc_moc")) ?? g.moc ?? 2), bac = [];
-      for (let i = 0; i < soBac(); i++){
-        const cu = (g.bac || [])[i] || {};
-        const den = soTP2(nho(`pc_den${i}`)) ?? soTP2(cu.den);
-        if (den === null || den === undefined) continue;
-        bac.push({den: String(den), hcm: String(so(nho(`pc_hcm${i}`)) || cu.hcm || ""), tinh: String(so(nho(`pc_tinh${i}`)) || cu.tinh || "")});
-      }
-      moi.AU = viecGia(moc, so(nho("pc_hcm")) || g.hcm || "", so(nho("pc_tinh")) || g.tinh || "", so(nho("pc_inc")) || g.inc || 5000, bac);
-    }
+    if (ch.includes("gia")) moi.AU = plgAU();   /* bảng giá sau điều chỉnh, kế thừa nguyên vẹn chỗ không đổi */
     if (ch.includes("phi")){
       const kg = soTP2(nho("pc_kg")); if (kg !== null) moi.AW = String(kg / 100);
       if (nho("pc_hoan") === "mien") moi.AY = "Miễn phí chuyển hoàn"; else if (nho("pc_hoan") === "50") moi.AY = HOAN_50;
@@ -1341,6 +1441,41 @@ function plReq(){
     ngay: `${d}/${m}/${y}`, loai_doi: tags, hien_tai: c, hd_no: PL.hd_no, da_co: PL.da_co || [], sheet: PL.sheet || "MẪU HĐ",
     dong_hd: PL.dong_hd || 2, moi, ky: v("pl_ky")};
 }
+/* kiểm tra bảng giá sau điều chỉnh của phụ lục C */
+function loiBangGia(){
+  if (!PL || !PLG) return [];
+  const e = [], m = plgDoc(), g0 = giaCu();
+  const leCu = x => x && Number(x) !== Math.trunc(Number(x));   /* kg lẻ của hồ sơ cũ: giữ nguyên, chỉ cảnh báo */
+  const kiemMoc = (val, cuVal, ten) => {
+    const t = String(val ?? "").trim();
+    if (!t) return `${ten}: chưa nhập số kg (mục 5)`;
+    if (String(cuVal ?? "").trim() === t && leCu(t)) return null;   // y như hồ sơ cũ -> giữ nguyên
+    if (!nguyenDuong(t)) return `${ten}: "${t}" phải là số kg nguyên dương (2, 3, 5...). Hồ sơ mới không dùng kg lẻ (mục 5)`;
+    return null;
+  };
+  const l1 = kiemMoc(m.moc, g0.moc, "Mốc kg đầu"); if (l1) e.push(l1);
+  if (!so(m.hcm)) e.push("Bảng giá: chưa có giá HCM → HCM của mốc đầu (mục 5)");
+  if (!so(m.tinh)) e.push("Bảng giá: chưa có giá HCM → tỉnh của mốc đầu (mục 5)");
+  if (!so(m.inc)) e.push("Bảng giá: chưa có giá mỗi kg tiếp theo (mục 5)");
+  let truoc = Number(String(m.moc).trim());
+  m.bac.forEach((b, i) => {
+    const n = i + 2, cu = (g0.bac || [])[i] || {};
+    const l = kiemMoc(b.den, cu.den, `Mốc giá ${n}`); if (l) e.push(l);
+    const d = Number(String(b.den ?? "").trim());
+    if (d && isFinite(truoc) && d <= truoc) e.push(`Mốc giá ${n} (${d}kg) phải lớn hơn mốc trước (${truoc}kg) (mục 5)`);
+    if (!so(b.hcm)) e.push(`Mốc giá ${n}: chưa có giá HCM → HCM (mục 5)`);
+    if (!so(b.tinh)) e.push(`Mốc giá ${n}: chưa có giá HCM → tỉnh (mục 5)`);
+    if (d) truoc = d;
+  });
+  const thieu = giaCuThieu();
+  if (thieu.length && !e.length)
+    e.push(`Web không đọc được ${thieu.length} chỗ của bảng giá cũ (${thieu.join(", ")}): xem lại hợp đồng / phụ lục gần nhất rồi điền đủ vào bảng giá sau điều chỉnh (mục 5)`);
+  /* đổi giá mà bảng mới y hệt bảng cũ -> không có gì để làm phụ lục */
+  if (!e.length && plgAU().replace(/\s+/g, "") === String((PL.hien_tai || {}).AU || "").replace(/\s+/g, "")
+      && !doiChon().includes("phi"))
+    e.push("Bảng giá sau điều chỉnh y hệt bảng giá đang áp dụng: sửa đúng chỗ khách yêu cầu, hoặc bỏ tick \"Giá cước\" ở mục 2 (mục 5)");
+  return e;
+}
 function plLocal(q){
   const e = [], ch = doiChon(); plMkHien(); q.xn_makh = $("xn_makh").checked;
   if (!v("s_ten") || !v("s_msnv")) e.push("Thiếu họ tên hoặc mã nhân viên sale (mục 1)");
@@ -1352,8 +1487,9 @@ function plLocal(q){
   else if (!$("w_xnhd").hidden && !$("xn_hd").checked) e.push("Chưa tick đã đối chiếu hợp đồng gốc với file tạo mã (mục 3)");
   if (PL){
     const hh = plHan();   /* phụ lục chỉ làm khi hợp đồng còn hạn (quyết định 22) */
-    if (!hh.doc) e.push(`Không đọc được ngày hiệu lực hợp đồng từ số HĐ "${PL.hd_no || "(trống)"}": không làm phụ lục được. Kiểm tra lại số hợp đồng trên file tạo mã, hoặc hỏi Team HĐ (mục 3)`);
-    else if (hh.het) e.push(`Hợp đồng đã hết hạn ngày ${hh.han.toLocaleDateString("vi-VN")}: phải làm hợp đồng mới, không làm phụ lục (mục 3)`);
+    if (hh.lech) e.push(`Ngày ký trên hợp đồng (${vnNgay(hh.tuHD)}) khác ngày trong số hợp đồng (${vnNgay(hh.tuSo)}): kiểm tra lại với Team HĐ, web không tự chọn ngày nào (mục 3)`);
+    else if (!hh.doc) e.push(`Không đọc được Ngày Hiệu Lực của hợp đồng (số HĐ "${PL.hd_no || "(trống)"}"): không làm phụ lục được. Kiểm tra lại số hợp đồng trên file tạo mã, hoặc hỏi Team HĐ (mục 3)`);
+    else if (hh.het) e.push(`Hợp đồng hết hiệu lực từ ${vnNgay(hh.hetTu)} (còn hiệu lực đến hết ${vnNgay(hh.ngayCuoi)}): phải làm hợp đồng mới, không làm phụ lục (mục 3)`);
     if (!v("pl_hethan")) e.push("Chưa nhập ngày CCCD của người ký có giá trị đến (mục 3)");
     else if (/^\d{2}\/\d{2}\/\d{4}$/.test(v("pl_hethan"))){
       if (!ngayThat(v("pl_hethan"))) e.push("Ngày hết hạn CCCD không có thật trên lịch: " + v("pl_hethan"));
@@ -1380,7 +1516,7 @@ function plLocal(q){
   const thieuCu = tuCot().filter(([id]) => !String(nho(id) ?? "").trim()).map(x => x[1]);
   if (thieuCu.length) e.push("Chưa nhập thông tin đang dùng (cột cũ): " + thieuCu.join(", ") + " (mục 5)");
   if (tuLech().length && !$("xn_tu").checked) e.push("Thông tin cũ lệch file tạo mã: sửa lại hoặc tick đã xem lại hợp đồng gốc (mục 5)");
-  if (ch.includes("gia") && !so(nho("pc_hcm")) && !so(nho("pc_tinh"))) e.push("Chưa nhập giá mới (mục 5)");
+  if (ch.includes("gia")) e.push(...loiBangGia());
   if (ch.includes("phi") && soTP2(nho("pc_kg")) === null && !nho("pc_hoan")) e.push("Chưa nhập phí mới (mục 5)");
   if (!plImgs.tn.length) e.push("Thiếu tin nhắn khách yêu cầu đổi (mục 6)");
   const giam = lyDoGiam();
@@ -1544,7 +1680,7 @@ $("pl_send").onclick = async () => {
   const lb = document.querySelector(`label[for="${id}"]`) || el.closest("label"); if (!lb) return;
   lb.classList.add(el.type === "checkbox" ? "bbx" : "bb");
 });
-applyLoai();
+applyLoai(); veBac(); plgNoi();
 
 /* Điền sẵn hồ sơ từ Team 6. Chỉ nhận các trường được liệt kê tại đây. */
 (function prefillTeam6() {
