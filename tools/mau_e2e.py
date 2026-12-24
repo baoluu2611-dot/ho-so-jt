@@ -14,6 +14,10 @@ if __name__ == '__main__':
     result = json.loads(we.chay(json.dumps(form('congty', gia=gia)), '{}',
                                 TPL, str(dest / 'mau'), HOM_NAY))
     assert result['ok'], result.get('errors')
+    for loai in ('canhan', 'hkd'):      # cho e2e_pl_loai_khach.js
+        kw = {'ky': 'tay'} if loai == 'hkd' else {}
+        r = json.loads(we.chay(json.dumps(form(loai, **kw)), '{}', TPL, str(dest / loai), HOM_NAY))
+        assert r['ok'], r.get('errors')
     book = openpyxl.load_workbook(next((dest / 'mau').glob('*.xlsx')))
     number = book['MẪU HĐ']['S2']
     for prefix, name in [('171224', 'het_han'), ('??????', 'khong_doc_ngay')]:

@@ -30,7 +30,7 @@ const doi = async (p, sel, ms=90) => { for (let i=0;i<ms;i++){ const t = await p
   info = await p.textContent('#pl_info');
   ok('báo lệch ngày, không tự chọn', /khác ngày trong số hợp đồng/.test(info), info.replace(/\s+/g,' ').slice(0,220));
   await p.evaluate(() => { document.getElementById('pl_doi').querySelector('input[value="sdt"]').click(); });
-  await p.fill('#pl_makh', '028LC33021'); await p.fill('#pl_hethan', '01/01/2040');
+  await p.fill('#pl_makh', '028LC33021');
   await p.fill('#pa_AI', '0988888888');
   await p.setInputFiles('#pl_tn', D + 'tn.png'); await p.waitForTimeout(1200);
   await p.click('#pl_check');
@@ -73,11 +73,7 @@ const doi = async (p, sel, ms=90) => { for (let i=0;i<ms;i++){ const t = await p
   await p.waitForTimeout(300);
   await p.click('#pl_check');
   let t2 = (await doi(p, '#pl_checkout')).replace(/\s+/g,' ');
-  ok('chặn khi chưa nhập hạn CCCD', /có giá trị đến/.test(t2), t2.slice(0,250));
-  await p.fill('#pl_hethan', '01/01/2020'); await p.click('#pl_check');
-  t2 = (await doi(p, '#pl_checkout')).replace(/\s+/g,' ');
-  ok('chặn khi CCCD hết hạn', /CCCD của người ký đã hết hạn/.test(t2), t2.slice(0,250));
-  await p.fill('#pl_hethan', '01/01/2040');
+  ok('công ty: không đòi CCCD người ký', !/CCCD/.test(t2) && !(await p.isVisible('#pl_hethan')), t2.slice(0,250));
   await p.setInputFiles('#pl_dg', D + 'tn.png'); await p.setInputFiles('#pl_mc', D + 'tn.png');
   await p.waitForTimeout(1200);
   await p.click('#pl_check');

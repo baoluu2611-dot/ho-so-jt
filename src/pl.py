@@ -203,7 +203,7 @@ def chay_pl(req_json, images_json, old_path, tpl_dir, out_dir, today=None):
                      + (() if canhan else (('V', 'Chức vụ người đại diện'),)) if not str(full.get(c, '')).strip()]
             if thieu:
                 err.append('PLA in đủ thông tin khách nên cần thêm: ' + ', '.join(thieu))
-            # chủ TK khác tên hợp đồng: không chặn ở đây (web chỉ cảnh báo + tick xác nhận)
+            # chủ TK khác tên hợp đồng: phụ lục không bắt trùng (OWNER 24/12)
             ops = bfe.header_ops(d, hd_no, False) + bfe.party_ops(d, canhan)
         elif kind == 'PLB':
             if not moi.get('AZ') or bfe.doisoat_key(moi['AZ']) is None:

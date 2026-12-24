@@ -736,7 +736,7 @@ function engine(){
     if (typeof loadPyodide !== "function") throw new Error("không tải được pyodide.js");
     const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/"});
     await py.loadPackage(["lxml","Pillow"]);
-    const res = await fetch("bundle.json?v=241226a"); const b64 = (await res.json()).b64;
+    const res = await fetch("bundle.json?v=241226b"); const b64 = (await res.json()).b64;
     const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     py.unpackArchive(bin.buffer, "zip", {extractDir: "/app"});
     /* tên file tiếng Việt trong zip có thể bị đọc sai mã (cp437) -> đổi lại cho đúng */
@@ -1566,8 +1566,8 @@ function plLocal(q){
     if (laVietin(nho("pa_AL")) && laSDT(nho("pa_AK"))) e.push("VietinBank: số tài khoản mới đang là số điện thoại 10 số. Yêu cầu khách cung cấp số tài khoản ngân hàng (mục 5)");
     const tenHD = PL.canhan ? (PL.hien_tai.U || PL.hien_tai.T) : PL.hien_tai.T;
     const plKhac = !!(nho("pa_AJ").trim() && tenHD && !cungTen(nho("pa_AJ"), tenHD));
-    $("w_plkhacten").hidden = !plKhac;
-    if (plKhac && !$("xn_plkhacten").checked) e.push(`Chủ tài khoản mới "${nho("pa_AJ").trim()}" khác người đứng tên hợp đồng "${tenHD}": sửa lại cho đúng, hoặc tick ô đỏ ở mục 5 nếu vẫn làm (tự chịu trách nhiệm)`);
+    $("w_plkhacten").hidden = true;
+    /* chủ TK khác tên hợp đồng: phụ lục không bắt trùng, không bắt tick (OWNER 24/12). Tab hợp đồng mới vẫn giữ */
   }
   if (ch.includes("ds") && !nho("pb_AZ")) e.push("Chưa chọn lịch đối soát mới (mục 5)");
   const thieuCu = tuCot().filter(([id]) => !String(nho(id) ?? "").trim()).map(x => x[1]);

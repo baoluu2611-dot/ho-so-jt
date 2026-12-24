@@ -419,6 +419,8 @@ def main():
                               ['Trên 5Kg, mỗi 1Kg tiếp theo', '5.000', '5.000', '5.000', '5.000']])
 
     if x_ct:
+        ca_phu_luc(pl, fm, tpl, out, 'PLA: chủ TK mới khác tên hợp đồng vẫn làm được', x_ct, ['PLA'],
+                   {'AJ': 'CT TNHH TRANALI', 'AK': '123456789', 'AL': 'Vietcombank - Chi nhánh Đông Sài Gòn'})
         # hạn hợp đồng: 12 tháng, ngày cuối còn hiệu lực vẫn làm được phụ lục
         H = 'HDCPN - Cong ty TNHH Mau - CN hcm - hcm'
         ca_han_hd(pl, tpl, out, 'Hạn HĐ: ngày cuối còn hiệu lực (16/12/2027)', x_ct,
