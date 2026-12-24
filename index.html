@@ -736,7 +736,7 @@ function engine(){
     if (typeof loadPyodide !== "function") throw new Error("không tải được pyodide.js");
     const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/"});
     await py.loadPackage(["lxml","Pillow"]);
-    const res = await fetch("bundle.json?v=181226c"); const b64 = (await res.json()).b64;
+    const res = await fetch("bundle.json?v=241226a"); const b64 = (await res.json()).b64;
     const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     py.unpackArchive(bin.buffer, "zip", {extractDir: "/app"});
     /* tên file tiếng Việt trong zip có thể bị đọc sai mã (cp437) -> đổi lại cho đúng */
@@ -1324,9 +1324,8 @@ function plHan(){
   return {doc: true, lech: false, hieu_luc: hl, hetTu, ngayCuoi, han: ngayCuoi,
           het: todayISO() >= isoNgay(hetTu)};
 }
-/* hộ kinh doanh không cần CCCD người ký ở phụ lục (OWNER 18/12) */
-function plLaHKD(){ const c = (PL && PL.hien_tai) || {}, t = String(c.T || c.U || "") + " " + String((PL && PL.hd_no) || "");
-  return !!PL && !PL.canhan && /h[ộo]\s*kinh\s*doanh/i.test(t.normalize("NFC")); }
+/* CCCD người ký ở phụ lục: chỉ khách cá nhân phải nhập; hộ kinh doanh và công ty thì không (OWNER 24/12) */
+function plLaHKD(){ return !!PL && !PL.canhan; }
 function veThongTin(){
   const r = PL, c = r.hien_tai || {}, box = $("pl_info");
   const hh = plHan(), het = hh.het;
