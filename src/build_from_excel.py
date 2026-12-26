@@ -136,6 +136,17 @@ def _skg(x):
     return f'{x:g}'.replace('.', ',')
 
 
+def loi_email(e):
+    """Email khách: nhận gmail và email tên miền riêng của doanh nghiệp; chỉ 1 địa chỉ. Trả câu báo lỗi hoặc None."""
+    m = re.fullmatch(r'[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,})', e)
+    if not m:
+        return f'Email "{e}" không đúng: chỉ ghi 1 địa chỉ, vd ten@gmail.com hoặc ten@congty.vn'
+    mien = m.group(1).lower()
+    if mien != 'gmail.com' and re.match(r'(gmail|gmai|gmial|gamil|gmal|gmail)\.', mien):
+        return f'Email "{e}" có vẻ gõ sai đuôi, phải là @gmail.com'
+    return None
+
+
 def tier_labels(shape):
     labels = []
     for lo, hi in shape:
@@ -186,8 +197,9 @@ def check(d, kind):
         err.append(f'SĐT "{clean(d["AI"])}" không đúng 10 số')
     if clean(d['AN']):
         e = clean(d['AN'])
-        if not re.fullmatch(r'[A-Za-z0-9._%+-]+@gmail\.com', e):
-            err.append(f'Email "{e}" phải là 1 địa chỉ @gmail.com')
+        loi = loi_email(e)
+        if loi:
+            err.append(loi)
     if kind == 'HD' and canhan and clean(d['W']) and not re.fullmatch(r'\d{12}', clean(d['W'])):
         err.append(f'Số CCCD "{clean(d["W"])}" phải là 12 số của căn cước gắn chip '
                    f'(không dùng CMND 9 số hoặc CCCD cũ)')

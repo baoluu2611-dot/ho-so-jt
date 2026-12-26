@@ -70,7 +70,7 @@ const ok = (ten, dieu, chi_tiet) => { if (!dieu){ bad++; console.log('  ❌ ' + 
   await p.check('input[name="ky"][value="online"]');
   const dien = async (o) => { for (const [id, v] of Object.entries(o)){ const el = await p.$('#'+id); if (el) await p.fill('#'+id, v); } };
   await dien({s_ten:'A', s_msnv:'1', s_khu:'3', s_sdt:'0900000000', s_bc:'028W61', s_email:'sale.mau@gmail.com',
-    k_sdt:'0912345678', k_email:'k@gmail.com', g_nguoi:'Nguyen Thi Hoa', g_so:'123456789',
+    k_sdt:'0912345678', k_email:'product@organica.vn', g_nguoi:'Nguyen Thi Hoa', g_so:'123456789',
     g_ngaycap:'01/01/2022', g_ngaysinh:'', g_noicap:'Bo Cong an', g_hethan:'01/01/2040',
     g_diachi:'12 Le Loi, Ben Nghe, Thanh pho Ho Chi Minh', l_sonha:'12', l_duong:'Le Loi',
     l_phuong:'Ben Nghe', l_quan:'Quan 1', b_chu:'NGUYEN THI HOA', b_so:'0123456789',

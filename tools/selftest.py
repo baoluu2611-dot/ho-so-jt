@@ -333,6 +333,17 @@ def main():
                                   'bac': [{'den': '2', 'hcm': '25000', 'tinh': '25000'}]}),
               'phải lớn hơn mốc trước')
 
+    # email khách: nhận tên miền riêng của doanh nghiệp, chặn email gõ sai
+    for e, dung in [('product@organica.vn', True), ('a.b@mail.cong-ty.com.vn', True), ('khach@gmail.com', True),
+                    ('khach@gmail.con', False), ('khach@gmial.com', False), ('khach@congty', False),
+                    ('khach.gmail.com', False), ('a@x.vn, b@x.vn', False), ('khách@congty.vn', False)]:
+        check('Email khách', (bfe.loi_email(e) is None) == dung, f'{e}: {bfe.loi_email(e)}')
+    ca_hop_dong(we, tpl, out, 'HĐ công ty dùng email riêng', form('congty', email='product@organica.vn'),
+                ['product@organica.vn'])
+    ca_hd_loi(we, tpl, out, 'HĐ email gõ sai đuôi phải chặn', form('congty', email='khach@gmail.con'), 'gõ sai đuôi')
+    if x_ct:
+        ca_phu_luc(pl, fm, tpl, out, 'PLA công ty đổi sang email riêng', x_ct, ['PLA'], {'AN': 'product@organica.vn'})
+
     if x_cn:
         ca_phu_luc(pl, fm, tpl, out, 'PLA cá nhân (đổi SĐT, email)', x_cn, ['PLA'],
                    {'AI': '0987654321', 'AN': 'moimau.jt@gmail.com'})

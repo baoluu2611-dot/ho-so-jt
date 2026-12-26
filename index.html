@@ -77,7 +77,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
 <body>
 <header><div class="bar">
   <div class="brand"><i></i>Hồ sơ hợp đồng J&amp;T</div>
-  <span id="engine" class="hint">Bộ tạo file: chưa tải</span><span class="hint" title="Lệch với bản mới nhất thì bấm Ctrl + F5">Phiên bản 24/12</span>
+  <span id="engine" class="hint">Bộ tạo file: chưa tải</span><span class="hint" title="Lệch với bản mới nhất thì bấm Ctrl + F5">Phiên bản 26/12</span>
   <nav><button type="button" id="tab-hd" aria-current="true">Hợp đồng mới</button><button type="button" id="tab-pl" aria-current="false">Làm phụ lục</button></nav>
 </div></header>
 
@@ -121,10 +121,10 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
     <div class="grid">
       <label id="w_shop"><b>Tên shop</b><input id="k_shop" placeholder="Để trống = tên trên CCCD"></label>
       <label><b>SĐT khách</b><input id="k_sdt" inputmode="tel" placeholder="10 số"></label>
-      <label><b>Gmail nhận đối soát</b><input id="k_email" type="email" placeholder="...@gmail.com"></label>
+      <label><b>Email nhận đối soát</b><input id="k_email" type="email" placeholder="ten@gmail.com hoặc ten@congty.vn"></label>
       <label><b>Mã CRM</b><input id="k_crm" inputmode="numeric"></label>
     </div>
-    <div class="hint">SĐT và Gmail lên hợp đồng phải là số / mail khách đang dùng.</div>
+    <div class="hint">SĐT và email lên hợp đồng phải là số / mail khách đang dùng.</div>
   </section>
 
   <section class="card">
@@ -268,7 +268,7 @@ footer.sig i{display:inline-block;width:6px;height:12px;background:var(--accent)
     <div class="hint">Tick tất cả mục khách muốn đổi. Web tự biết phải làm phụ lục A, B hay C.</div>
     <div class="chips" id="pl_doi">
       <label><input type="checkbox" value="sdt">Số điện thoại</label>
-      <label><input type="checkbox" value="email">Gmail đối soát</label>
+      <label><input type="checkbox" value="email">Email đối soát</label>
       <label><input type="checkbox" value="diachi">Địa chỉ thường trú / trụ sở</label>
       <label><input type="checkbox" value="bank">Tài khoản ngân hàng</label>
       <label><input type="checkbox" value="ds">Lịch đối soát</label>
@@ -632,7 +632,7 @@ $("p_khach").addEventListener("change", () => { veXinGia(); invalidate(); });
 ["no_pic","xn_anhthat","xn_doithu"].forEach(id => $(id).addEventListener("change", () => { veXinGia(); invalidate(); }));
 function localChecks(f){
   const e = [];
-  const need = [["s_ten","Họ tên sale"],["s_msnv","Mã nhân viên sale"],["s_sdt","SĐT sale"],["s_bc","Bưu cục báo tạo mã"],["k_sdt","SĐT khách"],["k_email","Gmail đối soát"],
+  const need = [["s_ten","Họ tên sale"],["s_msnv","Mã nhân viên sale"],["s_sdt","SĐT sale"],["s_bc","Bưu cục báo tạo mã"],["k_sdt","SĐT khách"],["k_email","Email đối soát"],
     ["g_nguoi", f.loai==="canhan" ? "Họ tên trên CCCD" : "Người đại diện"],["g_so","Số giấy tờ"],["g_ngaycap","Ngày cấp"],["g_diachi","Địa chỉ trên giấy tờ"],
     ["l_sonha","Số nhà lấy hàng"],["l_duong","Đường lấy hàng"],["l_phuong","Phường cũ"],["l_quan","Quận cũ"],["b_so","Số tài khoản"],["b_nh","Ngân hàng"],["p_hcm","Giá HCM → HCM"],["p_tinh","Giá HCM → tỉnh"]];
   if (f.loai !== "canhan") need.push(["g_tochuc","Tên hộ KD / công ty"],["g_noicap","Nơi cấp GPKD"],["g_chucvu","Chức danh người đại diện"]);
@@ -736,7 +736,7 @@ function engine(){
     if (typeof loadPyodide !== "function") throw new Error("không tải được pyodide.js");
     const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/"});
     await py.loadPackage(["lxml","Pillow"]);
-    const res = await fetch("bundle.json?v=241226c"); const b64 = (await res.json()).b64;
+    const res = await fetch("bundle.json?v=261226a"); const b64 = (await res.json()).b64;
     const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     py.unpackArchive(bin.buffer, "zip", {extractDir: "/app"});
     /* tên file tiếng Việt trong zip có thể bị đọc sai mã (cp437) -> đổi lại cho đúng */
@@ -1200,7 +1200,7 @@ function veBang(){
   const sel = (id, opt) => `<select id="${id}">${opt.map(([v, t]) => `<option value="${esc(v)}"${(giu[id] ?? "") === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
   const DS = [["02 Lần / Tuần", "2 lần/tuần (T3, T5)"], ["03 Lần / Tuần", "3 lần/tuần (T2, T4, T6)"], ["05 Lần / Tuần", "5 lần/tuần (T2–T6)"], ["1 Lần / Tháng", "1 lần/tháng"]];
   if (ch.includes("sdt")) rows.push(["SĐT", o("tu_AI", "SĐT cũ", "tel"), o("pa_AI", "SĐT mới", "tel")]);
-  if (ch.includes("email")) rows.push(["Gmail đối soát", o("tu_AN", "Gmail cũ", "email"), o("pa_AN", "...@gmail.com", "email")]);
+  if (ch.includes("email")) rows.push(["Email đối soát", o("tu_AN", "email cũ", "email"), o("pa_AN", "email mới", "email")]);
   if (ch.includes("diachi")) rows.push(["Địa chỉ thường trú / trụ sở", o("tu_AH", "địa chỉ cũ trên HĐ"), o("pa_AH", "chép y chang giấy tờ mới")]);
   if (ch.includes("bank")){
     rows.push(["Chủ tài khoản", o("tu_AJ", "chủ TK cũ"), o("pa_AJ", "IN HOA, không dấu")]);
@@ -1230,7 +1230,7 @@ $("pl_rows").addEventListener("change", e => { if (/^(pa|tu)_AJ$/.test(e.target.
 function tuCot(){   // [mục, id ô, tên, giá trị trong file tạo mã, kiểu so sánh]
   const c = (PL && PL.hien_tai) || {}, ch = doiChon(), r = [];
   if (ch.includes("sdt")) r.push(["tu_AI", "SĐT", c.AI, "so"]);
-  if (ch.includes("email")) r.push(["tu_AN", "Gmail", c.AN]);
+  if (ch.includes("email")) r.push(["tu_AN", "Email", c.AN]);
   if (ch.includes("diachi")) r.push(["tu_AH", "Địa chỉ", c.AH]);
   if (ch.includes("bank")) r.push(["tu_AJ", "Chủ tài khoản", c.AJ], ["tu_AK", "Số tài khoản", c.AK, "so"], ["tu_AL", "Ngân hàng", c.AL]);
   if (ch.includes("ds")) r.push(["tu_AZ", "Lịch đối soát", c.AZ, "ds"]);
@@ -1347,7 +1347,7 @@ function veThongTin(){
   }
 }
 /* các phụ lục trước đã đổi gì (đọc từ file tạo mã): để sale biết thông tin mới nhất */
-const TEN_COT = {AI: "SĐT", AN: "Gmail", AH: "Địa chỉ", AJ: "Chủ TK", AK: "Số TK", AL: "Ngân hàng", AZ: "Lịch đối soát", AU: "Bảng giá", AW: "Phí khai giá", AY: "Phí chuyển hoàn", AX: "Phí thu hộ", AV: "Chiết khấu", AO: "Sản lượng"};
+const TEN_COT = {AI: "SĐT", AN: "Email", AH: "Địa chỉ", AJ: "Chủ TK", AK: "Số TK", AL: "Ngân hàng", AZ: "Lịch đối soát", AU: "Bảng giá", AW: "Phí khai giá", AY: "Phí chuyển hoàn", AX: "Phí thu hộ", AV: "Chiết khấu", AO: "Sản lượng"};
 function lichSuHtml(r){
   const ls = (r.lich_su || []).filter(x => (x.doi || []).some(d => TEN_COT[d.c]));
   if (!ls.length) return "";
@@ -1387,7 +1387,7 @@ function soSanh(a, b){   // a: file tạo mã, b: hợp đồng gốc
   };
   cmp("Số HĐ", a.hd_no, b.hd_no);
   cmp("Tên đứng HĐ", a.canhan ? A.U : A.T, a.canhan ? (B.U || B.T) : B.T);
-  cmp("SĐT", A.AI, B.AI, "so"); cmp("Gmail", A.AN, B.AN); cmp("Địa chỉ", A.AH, B.AH);
+  cmp("SĐT", A.AI, B.AI, "so"); cmp("Email", A.AN, B.AN); cmp("Địa chỉ", A.AH, B.AH);
   cmp("Chủ TK", A.AJ, B.AJ); cmp("Số TK", A.AK, B.AK, "so"); cmp("Ngân hàng", A.AL, B.AL);
   if (A.AZ && B.AZ && bfeKey(A.AZ) !== bfeKey(B.AZ)) lech.push(`Lịch đối soát: file tạo mã "${A.AZ}" ≠ hợp đồng "${B.AZ}"`);
   const ga = docGia(A.AU), gb = docGia(B.AU);
@@ -1557,7 +1557,7 @@ function plLocal(q){
   }
   if (!q.ma_kh) e.push("Chưa gõ mã KH (mục 4)");
   else if (PL.ma_kh && PL.ma_kh !== q.ma_kh) e.push(`Mã KH gõ (${q.ma_kh}) khác mã trong file tạo mã (${PL.ma_kh}). Kiểm tra lại trên hệ thống J&T`);
-  const trong = [["sdt", "pa_AI", "SĐT mới"], ["email", "pa_AN", "Gmail mới"], ["diachi", "pa_AH", "địa chỉ mới"]].filter(([k, id]) => ch.includes(k) && !nho(id).trim()).map(x => x[2]);
+  const trong = [["sdt", "pa_AI", "SĐT mới"], ["email", "pa_AN", "Email mới"], ["diachi", "pa_AH", "địa chỉ mới"]].filter(([k, id]) => ch.includes(k) && !nho(id).trim()).map(x => x[2]);
   if (trong.length) e.push("Chưa nhập " + trong.join(", ") + " (mục 5)");
   if (ch.includes("bank")){
     if (!["pa_AJ", "pa_AK", "pa_AL"].some(id => nho(id).trim())) e.push("Chưa nhập tài khoản ngân hàng mới (mục 5)");
@@ -1607,7 +1607,7 @@ function plErr(errs){ const box = $("pl_checkout"); box.hidden = false; box.clas
 
 /* Phụ lục in ĐÚNG như hợp đồng đã ký (bản Word): ô sale đổi -> thông tin mới; ô phụ lục trước đã đổi -> theo phụ lục mới nhất (file tạo mã);
    còn lại -> theo hợp đồng Word. Chỉ in lên phụ lục, không sửa file tạo mã. Hợp đồng PDF (AI đọc) -> giữ theo file tạo mã */
-const COT_IN = {AH: "Địa chỉ", AI: "SĐT", AN: "Gmail", AJ: "Chủ TK", AK: "Số TK", AL: "Ngân hàng", W: "MST/CCCD", X: "Ngày cấp", Y: "Nơi cấp", U: "Người đại diện", V: "Chức vụ"};
+const COT_IN = {AH: "Địa chỉ", AI: "SĐT", AN: "Email", AJ: "Chủ TK", AK: "Số TK", AL: "Ngân hàng", W: "MST/CCCD", X: "Ngày cấp", Y: "Nơi cấp", U: "Người đại diện", V: "Chức vụ"};
 function plHienThi(q){
   const o = {}, doi = new Set((PL.lich_su || []).flatMap(x => (x.doi || []).map(d => d.c)));
   const hd = plHD && plHD.loai === "docx" && plHD.data && plHD.data.hien_tai;
